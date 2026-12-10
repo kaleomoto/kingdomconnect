@@ -40,21 +40,32 @@ export const fake = {
 	reset() { Object.assign(this, { google: null, apple: null, cancel: false, wrongState: false, tamper: null }); this.codes.clear(); }
 };
 
+/** What Google's sign-in page does: send the browser back with a code, or with an error */
+function answerGoogle(u) {
+	const back = new URL(u.searchParams.get('redirect_uri'));
+	const state = fake.wrongState ? 'a-state-we-never-made' : u.searchParams.get('state');
+	if (fake.cancel) {
+		back.search = new URLSearchParams({ error: 'access_denied', state }).toString();
+	} else {
+		const code = randomBytes(16).toString('hex');
+		fake.codes.set(code, { provider: 'google', nonce: u.searchParams.get('nonce'), challenge: u.searchParams.get('code_challenge'), clientId: u.searchParams.get('client_id'), who: fake.google });
+		back.search = new URLSearchParams({ code, state, scope: 'openid email profile' }).toString();
+	}
+	return back.toString();
+}
+
 // ── The browser's side ──
 /** Answer the browser's visits to Google's and Apple's sign-in pages */
 export async function routeProviders(page) {
-	await page.route('https://accounts.google.com/**', async (route) => {
-		const u = new URL(route.request().url());
-		const back = new URL(u.searchParams.get('redirect_uri'));
-		const state = fake.wrongState ? 'a-state-we-never-made' : u.searchParams.get('state');
-		if (fake.cancel) {
-			back.search = new URLSearchParams({ error: 'access_denied', state }).toString();
-		} else {
-			const code = randomBytes(16).toString('hex');
-			fake.codes.set(code, { provider: 'google', nonce: u.searchParams.get('nonce'), challenge: u.searchParams.get('code_challenge'), clientId: u.searchParams.get('client_id'), who: fake.google });
-			back.search = new URLSearchParams({ code, state, scope: 'openid email profile' }).toString();
-		}
-		await route.fulfill({ status: 302, headers: { location: back.toString() } });
+	// Chromium won't let a test intercept accounts.google.com (it treats Google's account pages
+	// specially), so catch the app's own redirect to Google and answer for Google there.
+	await page.route((url) => url.pathname === '/auth/google', async (route) => {
+		const res = await route.fetch({ maxRedirects: 0 });
+		const location = res.headers()['location'];
+		if (!location || new URL(location).hostname !== 'accounts.google.com') return route.fulfill({ response: res });
+		const headers = { location: answerGoogle(new URL(location)) };
+		if (res.headers()['set-cookie']) headers['set-cookie'] = res.headers()['set-cookie'];
+		await route.fulfill({ status: 302, headers });
 	});
 	await page.route('https://appleid.apple.com/auth/authorize**', async (route) => {
 		const u = new URL(route.request().url());
