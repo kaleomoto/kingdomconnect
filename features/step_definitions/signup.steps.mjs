@@ -2,6 +2,7 @@
 import { Given, When, Then } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import { signUp, createOrganization } from '../../src/lib/server/accounts.js';
+import { createPost } from '../../src/lib/server/posts.js';
 
 Given('I am on the Kingdom Connect front page', async function () {
 	await this.open('/');
@@ -103,4 +104,79 @@ Then(/^I see a note asking me to reword "([^"]+)"$/, async function (masked) {
 	const note = this._page.getByRole('alert').filter({ hasText: 'reword' });
 	await note.waitFor({ timeout: 5000 });
 	assert.match(await note.innerText(), new RegExp(masked.replace(/\*/g, '\\*')));
+});
+
+// ── Shared posts: hidden until the visitor joins ──
+async function sharedPost(world) {
+	if (world.shared) return world.shared;
+	const marcus = await world.person('Marcus');
+	const post = await createPost(await world.db(), { actorId: marcus.id, content: 'Our youth group is packing food boxes Saturday, come help!' });
+	world.shared = { id: post.id, marcus, content: 'Our youth group is packing food boxes Saturday, come help!' };
+	return world.shared;
+}
+const linkFor = (template, id) => template.replace('<postId>', id);
+async function openShared(world, hash) {
+	const page = await world.open(`/${hash}`);
+	await page.waitForURL((u) => u.pathname === `/p/${world.shared.id}`);
+	await page.waitForSelector('html[data-ready]');
+	return page;
+}
+
+Given('someone shared a post with the link {string}', async function (template) {
+	const { id } = await sharedPost(this);
+	this.link = linkFor(template, id);
+});
+When('I open that link while signed out', async function () {
+	await openShared(this, this.link);
+});
+Then(/^I see that (\w+) shared a post with me$/, async function (name) {
+	const p = await this.person(name);
+	assert.equal((await this._page.locator('h1').innerText()).trim(), `${p.name} shared a post with you`);
+});
+Then('the post itself is hidden', async function () {
+	await this._page.locator('[data-post-hidden]').waitFor();
+	assert.equal(await this._page.getByText(this.shared.content).count(), 0);
+	assert.equal(await this._page.locator('[data-post-id]').count(), 0);
+});
+Then('I can choose {string} or {string}', async function (a, b) {
+	for (const name of [a, b]) {
+		const href = await this._page.getByRole('link', { name, exact: true }).getAttribute('href');
+		assert.match(href, new RegExp(`next=${encodeURIComponent(`/p/${this.shared.id}?from=marcust`).replace(/[?]/g, '\\?')}$`));
+	}
+});
+
+Given('I opened a shared post link while signed out', async function () {
+	const { id } = await sharedPost(this);
+	await openShared(this, `#p.${id}.marcust`);
+});
+When('I join', async function () {
+	const page = this._page;
+	await page.getByRole('link', { name: 'Sign up', exact: true }).click();
+	await page.waitForURL(/\/signup\?next=/);
+	await page.waitForSelector('html[data-ready]');
+	await page.getByLabel('Your name').fill('Kaleo Test');
+	await page.getByText('@kaleotest.tru is available').waitFor();
+	await page.getByLabel('Email').fill('kaleo@example.com');
+	await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+	await page.getByLabel('Confirm password').fill(PASSWORD);
+	await joinButton(page).click();
+});
+Then('the shared post opens inside the app', async function () {
+	const page = this._page;
+	await page.waitForURL((u) => u.pathname === `/p/${this.shared.id}`);
+	await page.locator(`[data-post-id="${this.shared.id}"]`).getByText(this.shared.content).waitFor();
+	await page.getByText('Shared with you by Marcus T.').waitFor();
+	await page.getByRole('button', { name: 'Sign out' }).waitFor(); // signed in, inside the app
+});
+
+When('I open a link in the older form {string}', async function (template) {
+	const { id } = await sharedPost(this);
+	const page = await openShared(this, linkFor(template, id));
+	this.older = { url: page.url(), heading: await page.locator('h1').innerText() };
+});
+Then('it is treated the same as the newer {string} form', async function (template) {
+	const page = await openShared(this, linkFor(template, this.shared.id));
+	assert.equal(page.url(), this.older.url);
+	assert.equal(await page.locator('h1').innerText(), this.older.heading);
+	assert.equal(this.older.heading, 'Marcus T. shared a post with you');
 });

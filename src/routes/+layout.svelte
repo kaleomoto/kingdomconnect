@@ -1,9 +1,17 @@
 <script>
 	import '../app.css';
 	import { page } from '$app/state';
+	import { sharedPostPath } from '#lib/share-links.js';
 	let { data, children } = $props();
-	// Lets browser tests know the page is interactive
-	$effect(() => { document.documentElement.dataset.ready = '1'; });
+	$effect(() => {
+		// A shared-post link (its post is after the #) opens the post's own page
+		// (a full redirect: it only happens once, when the link is opened), also when one is opened in a tab
+		// that already has the site, which only changes the #part
+		const follow = () => { const shared = sharedPostPath(location.hash); if (shared) location.replace(shared); return !!shared; };
+		if (!follow()) document.documentElement.dataset.ready = '1'; // lets browser tests know the page is interactive
+		window.addEventListener('hashchange', follow);
+		return () => window.removeEventListener('hashchange', follow);
+	});
 	const nav = [
 		{ href: '/feed', label: 'Home' },
 		{ href: '/match', label: 'Match' },

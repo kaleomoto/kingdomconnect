@@ -1,5 +1,6 @@
 <script>
 	import { enhance } from '$app/forms';
+	import { page } from '$app/state';
 	import NameAndHandle from '#lib/components/NameAndHandle.svelte';
 	import ProviderButtons from '#lib/components/ProviderButtons.svelte';
 	let { data, form } = $props();
@@ -15,7 +16,7 @@
 
 <h1>Join the Community</h1>
 <div class="card">
-<ProviderButtons oauth={data.oauth} />
+<ProviderButtons oauth={data.oauth} next={page.url.searchParams.get('next') || ''} />
 <form method="POST" use:enhance={() => { busy = true; return async ({ update }) => { await update({ reset: false }); busy = false; }; }}>
 	<NameAndHandle initialName={form?.name ?? ''} initialHandle={form?.handle ?? ''} bind:ready />
 	<div class="field">
@@ -35,6 +36,6 @@
 	</div>
 	{#if form?.error}<p class="error" role="alert">{form.error}</p>{/if}
 	<button class="btn block" disabled={busy || !ready || mismatch}>Join the Community →</button>
-	<p class="muted">Already a member? <a href="/signin">Sign in</a></p>
+	<p class="muted">Already a member? <a href={page.url.searchParams.get('next') ? `/signin?next=${encodeURIComponent(page.url.searchParams.get('next'))}` : '/signin'}>Sign in</a></p>
 </form>
 </div>

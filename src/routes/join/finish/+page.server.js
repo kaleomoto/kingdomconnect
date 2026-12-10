@@ -2,7 +2,7 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { AccountError } from '#lib/server/accounts.js';
 import { finishJoining, pendingIdentity } from '#lib/server/oauth.js';
-import { setSessionCookie } from '#lib/server/session.js';
+import { setSessionCookie, safeNext } from '#lib/server/session.js';
 import { slugifyHandle } from '#lib/units.js';
 import { PENDING_COOKIE } from '../../auth/cookies.js';
 
@@ -27,6 +27,7 @@ export const actions = {
 			if (e instanceof AccountError) return fail(400, { ...values, error: e.message, field: e.field });
 			throw e;
 		}
-		redirect(303, '/welcome'); // setting up a profile is optional (file 01)
+		const next = url.searchParams.get('next'); // set when they started from a shared post
+		redirect(303, next ? safeNext(next) : '/welcome'); // setting up a profile is optional (file 01)
 	}
 };

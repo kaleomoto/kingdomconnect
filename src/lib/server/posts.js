@@ -26,7 +26,7 @@ export async function createPost(db, { actorId, type = 'post', content }) {
 }
 
 /** The newest posts, with each author's name and .tru name and the TRUgv loved so far */
-export async function listFeed(db, { viewerId, limit = 50, authorId = null }) {
+export async function listFeed(db, { viewerId, limit = 50, authorId = null, postId = null }) {
 	const { rows } = await db.query(
 		`select p.id, p.type, p.content, p.created_at, p.author_id, a.display_name as author_name, h.handle as author_handle, a.photo_version,
 		        coalesce(sum(l.amount), 0)::text as loved, count(l.id)::int as love_count,
@@ -35,16 +35,22 @@ export async function listFeed(db, { viewerId, limit = 50, authorId = null }) {
 		 join accounts a on a.id = p.author_id and a.deleted_at is null
 		 left join handles h on h.owner_type = 'person' and h.owner_id = p.author_id
 		 left join loves l on l.post_id = p.id
-		 where p.deleted_at is null and p.group_id is null and ($3::uuid is null or p.author_id = $3)
+		 where p.deleted_at is null and p.group_id is null and ($3::uuid is null or p.author_id = $3) and ($4::uuid is null or p.id = $4)
 		 group by p.id, a.display_name, a.photo_version, h.handle
 		 order by p.created_at desc limit $2`,
-		[viewerId || null, limit, authorId]
+		[viewerId || null, limit, authorId, postId]
 	);
 	return rows.map((r) => ({
 		id: r.id, type: r.type, content: r.content, at: new Date(r.created_at).toISOString(),
 		authorId: r.author_id, authorName: r.author_name, authorHandle: r.author_handle, authorPhoto: r.photo_version > 0 ? `/photo/${r.author_id}?v=${r.photo_version}` : null,
 		loved: r.loved, loveCount: r.love_count, myLove: r.my_love, mine: r.author_id === viewerId
 	}));
+}
+
+/** One post as the feed shows it, or null if it doesn't exist (any more) */
+export async function getPost(db, { postId, viewerId }) {
+	if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(postId))) return null;
+	return (await listFeed(db, { viewerId, limit: 1, postId }))[0] ?? null;
 }
 
 /** Love a post with TRUgv: it moves from your TRUg wallet to the author's */

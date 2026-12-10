@@ -146,6 +146,17 @@ signer, so private keys never sit in the app's settings.
   accounts on each list in numbered slots; pinning into a taken slot moves the rest down, and a pin
   goes when the support does.
 
+## Joining
+
+- The sign-up form asks for the password twice; Join stays off while they differ, and the server
+  checks again.
+- **Shared posts** stay hidden until the visitor joins. A share link looks like
+  `https://kingdomconnect.app/#p.<postId>.<handle>` (the prototype's older `#/p/<postId>?from=<handle>`
+  works too); the page sends both to `/p/<postId>?from=<handle>`. Signed out, that page says who
+  shared it and offers "Sign up" and "Log in", and joining or signing in (with a password, Google or
+  Apple) comes straight back to the post. Members see the post and can love it there.
+  `src/lib/share-links.js` reads and makes these links.
+
 ## Connect: messages and group chats
 
 - **Starting a chat**: "Connect" on a profile, "CONNECT" on a match card, a search in Connect, or

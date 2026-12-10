@@ -1,6 +1,6 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { signUp, AccountError } from '#lib/server/accounts.js';
-import { setSessionCookie } from '#lib/server/session.js';
+import { setSessionCookie, safeNext } from '#lib/server/session.js';
 
 export function load({ locals }) {
 	if (locals.user) redirect(303, '/feed');
@@ -20,6 +20,8 @@ export const actions = {
 			if (e instanceof AccountError) return fail(400, { ...values, error: e.message, field: e.field });
 			throw e;
 		}
-		redirect(303, '/welcome'); // setting up a profile is optional (file 01)
+		// Setting up a profile is optional (file 01); someone who came from a shared post goes back to it
+		const next = url.searchParams.get('next');
+		redirect(303, next ? safeNext(next) : '/welcome');
 	}
 };

@@ -42,7 +42,7 @@ async function callback({ params, url, locals, cookies }, field) {
 			redirect(303, `${to('/signin', 'email_in_use')}&email=${encodeURIComponent(result.email)}`);
 		case 'needs_profile':
 			cookies.set(PENDING_COOKIE, result.pendingId, { path: '/', httpOnly: true, sameSite: 'lax', secure: url.protocol === 'https:', maxAge: 1800 });
-			redirect(303, '/join/finish');
+			redirect(303, flow.next && flow.next !== '/feed' ? `/join/finish?next=${encodeURIComponent(flow.next)}` : '/join/finish');
 	}
 }
 
