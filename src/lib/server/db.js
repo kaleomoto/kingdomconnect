@@ -16,7 +16,7 @@ export async function openDatabase({ url = '', dataDir = './.data/pglite', loadD
 	if (url) {
 		const { default: pg } = await import('pg');
 		// Postgres numeric comes back as text, which is what the ledger wants (no floating point)
-		const pool = new pg.Pool({ connectionString: url, max: 5 });
+		const pool = new pg.Pool({ ...(await connectionOptions(url)), max: 5 });
 		return {
 			query: (sql, params) => pool.query(sql, params),
 			async transaction(fn) {
@@ -53,6 +53,19 @@ export async function openDatabase({ url = '', dataDir = './.data/pglite', loadD
 		close: () => db.close(),
 		raw: db
 	};
+}
+
+/**
+ * Supabase signs its database certificates with its own root, so for Supabase hosts the connection is
+ * checked against that root (plus the usual public ones) instead of skipping the check.
+ */
+export async function connectionOptions(url) {
+	const u = new URL(url);
+	if (!/\.supabase\.(com|co)$/.test(u.hostname)) return { connectionString: url };
+	const { rootCertificates } = await import('node:tls');
+	const { SUPABASE_ROOT_2021_CA } = await import('./certs/supabase-root-2021.js');
+	u.searchParams.delete('sslmode'); // the ssl option below decides, and the connection string would override it
+	return { connectionString: u.toString(), ssl: { ca: [...rootCertificates, SUPABASE_ROOT_2021_CA], rejectUnauthorized: true, servername: u.hostname } };
 }
 
 /** Read db/migrations/*.sql from disk (scripts and tests; the web app bundles them instead) */
