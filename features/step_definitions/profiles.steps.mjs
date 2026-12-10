@@ -466,6 +466,7 @@ When(/^I type a (\d+)-character bio$/, async function (n) {
 	await this._page.getByLabel(/^Bio/).fill(this.typed);
 });
 Then(/^only the first (\d+) characters are kept$/, async function (n) {
+	if (this.lengthCheck) return this.lengthCheck(Number(n));
 	const page = this._page;
 	assert.equal(await page.getByLabel(/^Bio/).inputValue(), this.typed.slice(0, Number(n)));
 	assert.equal((await page.locator('[data-bio-count]').innerText()).trim(), `${n}/${n}`);

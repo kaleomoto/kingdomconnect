@@ -5,7 +5,8 @@ This is the SvelteKit rebuild of the prototype, built from the Gherkin spec in `
 
 This branch (`sveltekit-foundation`) is the foundation: a real server, a real Postgres database, a
 double-entry ledger, and TRUc contracts on BNB Smart Chain. On top of it are sign-up and sign-in, the
-feed with posts and loves, and the wallet with sending, history, TRUc withdrawals and deposits. Other
+feed with posts and loves, profiles, MatchConnect, Connect messages and group chats, and the wallet
+with sending, history, TRUc withdrawals and deposits. Other
 features come next, file by file from the spec.
 
 ## Quick start
@@ -63,6 +64,7 @@ src/lib/server/accounts.js    Sign-up, sign-in, sessions, .tru names, churches, 
 src/lib/server/oauth.js       Sign in with Google and Apple: identity tokens, connecting, joining
 src/lib/server/posts.js       Posts, the feed and loves
 src/lib/server/match.js       MatchConnect: offers and needs, scores, groups by place
+src/lib/server/messages.js    Connect: 1:1 and group chats, chatgroups, favorites, notices, reply rate
 src/lib/match-data.js         The offer and need categories, from the prototype
 src/lib/server/checks.js      Nightly checks; a failure alerts admins and pauses TRUc withdrawals
 src/lib/server/chain/         The bridge to BNB Smart Chain: withdrawals and their fees, deposits, fingerprints
@@ -138,11 +140,32 @@ signer, so private keys never sit in the app's settings.
   square JPEGs up to 1024 pixels and 300 KB (in `profile_photos`), serves them to signed-in members
   only, and changes the address each time a photo changes.
 - **Time zone**: "auto" means from where the profile says you live, never from the phone, so
-  travelling doesn't change what others see. Messages will use it when they're built.
+  travelling doesn't change what others see. Messages show both clocks when they differ.
 - **Supporters and Supporting** are one table: sending a love adds a row, and both lists read it, so
   they always agree. Only the supporter can remove their row. Each member can feature up to 100
   accounts on each list in numbered slots; pinning into a taken slot moves the rest down, and a pin
   goes when the support does.
+
+## Connect: messages and group chats
+
+- **Starting a chat**: "Connect" on a profile, "CONNECT" on a match card, a search in Connect, or
+  "New message" (`/connect/new`). Picking one person opens your 1:1 chat with them; there is only ever
+  one per pair. Picking two or more starts a group chat, with up to 50 others; the rest aren't added.
+  Churches and businesses can be messaged too, and their chats carry a CHURCH or BUSINESS tag.
+- **Group chats** have an optional name (40 characters, word-filtered). Unnamed ones are called
+  "Aiko, DeShawn & Priya", or "Aiko, DeShawn & 3 others" past three. Starting, renaming and leaving
+  leave a note in the chat. Someone who left keeps what was said before but can't send or see more,
+  and can then remove the chat from their list.
+- **Times**: each message shows the sender's clock, and the reader's too when it differs
+  ("10:00 AM > 12:00 PM"), using profile time zones.
+- **Favorites and chatgroups**: any chat can be a favorite. Chatgroups are your own folders of chats;
+  "Message everyone in …" sends to each chat in one once (a group chat gets it once, as a group).
+- **Notices** from Kingdom Connect arrive in a chat from "Kingdom Connect Admin" that can't be answered.
+- **Reply rate** on profiles counts 1:1 chats someone else started: answered ones, plus unanswered
+  ones after 24 hours. 100% when there are none. The badge is green at 70% and up, yellow at 40%,
+  red below.
+- Not built yet: churches' and businesses' admins reading and answering their accounts' chats, and
+  blocking (file 23).
 
 ## Sign in with Google and Apple
 
@@ -238,11 +261,10 @@ spot; profiles (photo, bio, job, website, churches, place, time zone), Supporter
 from loves, with up to 100 numbered pins on each list; MatchConnect (offers and needs, match scores,
 city, state, country and app-wide groups); church and
 business roles (admin, moderator, treasurer), with treasurers able to withdraw and send; the feed with
-posts and loves; the wallet with sending, history, daily grants, TRUc withdrawals and deposits; the
+posts and loves; Connect messages, group chats, chatgroups, notices and reply rate; the wallet with sending, history, daily grants, TRUc withdrawals and deposits; the
 ledger, its nightly checks and its fingerprints on chain; the scheduled jobs.
 
-Next, roughly in spec order: messages (07, which the profile's Connect, Request and I can help
-buttons will open), comments and sharing (04), churches' and
+Next, roughly in spec order: comments and sharing (04), churches' and
 businesses' pages (09, 10), groups (28), the word filter's blocking rules (23), the Jubilee Supply's
 account connection and exchange (15), buying credits (14), and the admin panel (25), which will give the TRUc price a screen.
 

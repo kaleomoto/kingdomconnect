@@ -1,6 +1,7 @@
 <script>
 	import Avatar from '#lib/components/Avatar.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import ReplyRate from '#lib/components/ReplyRate.svelte';
 	import PostCard from '#lib/components/PostCard.svelte';
 	import { formatEntry } from '#lib/units.js';
 	import { countryName, regionName } from '#lib/places.js';
@@ -12,7 +13,6 @@
 	let allChurches = $state(false);
 	const churches = $derived(allChurches ? p.churches : p.churches.slice(0, 2));
 	let sendOpen = $state(false);
-	let soon = $state(false);
 	const TABS = [
 		{ id: 'posts', label: 'Posts', icon: 'grid' },
 		{ id: 'offers', label: 'Offers', icon: 'offer' },
@@ -61,6 +61,7 @@
 	{/if}
 
 	<div class="chips">
+		<span class="pchip"><ReplyRate rate={data.replyRate} small /></span>
 		<span class="pchip"><Icon name="heart" size={13} sw={2.1} />{n(p.counts.loves)} {p.counts.loves === 1 ? 'love' : 'loves'}</span>
 		{#if p.iSupport}<span class="pchip support">💛 You support {first}</span>{/if}
 	</div>
@@ -83,7 +84,7 @@
 		{/if}
 	{:else}
 		<div class="btns">
-			<button class="pbtn connect" onclick={() => (soon = !soon)} aria-expanded={soon}><Icon name="message" size={16} sw={2.1} />Connect</button>
+			<a class="pbtn connect" href={`/connect/to/${p.handle}`}><Icon name="message" size={16} sw={2.1} />Connect</a>
 			<button class="pbtn" onclick={() => (sendOpen = !sendOpen)} aria-expanded={sendOpen}>Send money<Icon name={sendOpen ? 'chevUp' : 'chevDown'} size={15} sw={2.2} /></button>
 		</div>
 		{#if sendOpen}
@@ -93,7 +94,6 @@
 				{/each}
 			</div>
 		{/if}
-		{#if soon}<p class="soon" role="status">💬 Messages aren’t in this version yet — they’re the next part being built.</p>{/if}
 	{/if}
 
 	<div class="tabs" role="tablist" aria-label="Profile sections">
@@ -119,7 +119,7 @@
 				<div class="item" data-profile-item={kind}>
 					<span class="tile" aria-hidden="true" style={`background:${it.color ?? (kind === 'offer' ? '#059669' : '#b45309')}1A`}>{it.emoji ?? (kind === 'offer' ? '✦' : '◎')}</span>
 					<span class="what"><strong>{it.item}</strong><small>{it.category ?? (kind === 'offer' ? 'Offer' : 'Need')}</small></span>
-					{#if !p.isOwn}<button class="act" onclick={() => (soon = true)}>{kind === 'offer' ? 'Request' : 'I can help'}</button>{/if}
+					{#if !p.isOwn}<a class="act" href={`/connect/to/${p.handle}`}>{kind === 'offer' ? 'Request' : 'I can help'}</a>{/if}
 				</div>
 			{:else}
 				<div class="empty">
@@ -163,7 +163,6 @@
 	.pbtn:hover { background: #e9eaec; }
 	.pbtn.connect, .pbtn.teal { background: var(--teal-dk); color: #fff; }
 	.pbtn.small { height: 34px; font-size: 0.82rem; background: #fff; border: 1px solid var(--border); }
-	.soon { margin: 8px 0 0; padding: 8px 12px; border-radius: 10px; background: var(--teal-bg); color: var(--teal-dk); font-size: 0.82rem; font-weight: 700; }
 	.wallet { margin-top: 12px; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid #eef0f2; border-radius: 16px; background: #fff; text-decoration: none; color: var(--text-soft); }
 	.bals { flex: 1; display: flex; gap: 16px; flex-wrap: wrap; min-width: 0; }
 	.bals strong { display: block; font-size: 1rem; font-weight: 800; font-variant-numeric: tabular-nums; }
@@ -182,5 +181,5 @@
 	.what { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 	.what strong { font-size: 0.95rem; font-weight: 700; text-transform: capitalize; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.what small { font-size: 0.8rem; font-weight: 500; color: var(--text-soft); }
-	.act { height: 34px; padding: 0 14px; border-radius: 17px; border: 1.5px solid var(--teal-dk); background: #fff; color: var(--teal-dk); font: 700 0.82rem var(--font); cursor: pointer; flex-shrink: 0; }
+	.act { display: inline-flex; align-items: center; text-decoration: none; height: 34px; padding: 0 14px; border-radius: 17px; border: 1.5px solid var(--teal-dk); background: #fff; color: var(--teal-dk); font: 700 0.82rem var(--font); cursor: pointer; flex-shrink: 0; }
 </style>

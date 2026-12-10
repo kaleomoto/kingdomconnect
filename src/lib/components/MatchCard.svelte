@@ -19,7 +19,8 @@
 	{#if offers.length}<p class="line"><span class="o">Offers:</span> {offers.join(', ')}</p>{/if}
 	{#if needs.length}<p class="line"><span class="n">Needs:</span> {needs.join(', ')}</p>{/if}
 	{#if m.mine && !m.offers.length && !m.needs.length}<p class="line hint">No offers or needs yet — add them so others can match</p>{/if}
-	{#if !org}<a class="go" href={`/u/${m.handle}`}>See profile</a>{/if}
+	{#if !m.mine && m.handle}<a class="go" href={`/connect/to/${m.handle}`} aria-label={`Connect with ${m.name}`}>CONNECT</a>{/if}
+	{#if !org}<a class="go plain" href={`/u/${m.handle}`}>See profile</a>{/if}
 </article>
 
 <style>
@@ -34,5 +35,7 @@
 	.hint { color: var(--teal-dk); font-weight: 800; }
 	.go { margin-top: auto; width: 100%; padding: 6px 0; border-radius: 99px; background: linear-gradient(135deg, var(--teal), var(--teal-dk)); color: #fff; font-weight: 900; font-size: 0.7rem; letter-spacing: 0.4px; text-decoration: none; }
 	.mcard .go { margin-top: 8px; }
+	.mcard .go + .go { margin-top: 4px; }
+	.go.plain { background: none; color: var(--teal-dk); }
 	.yours { position: absolute; top: 10px; left: 10px; background: var(--teal-dk); color: #fff; border-radius: 99px; padding: 2px 7px; font-weight: 900; font-size: 0.5rem; letter-spacing: 0.5px; }
 </style>

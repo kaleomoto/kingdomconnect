@@ -7,6 +7,7 @@
 	const nav = [
 		{ href: '/feed', label: 'Home' },
 		{ href: '/match', label: 'Match' },
+		{ href: '/connect', label: 'Connect' },
 		{ href: '/wallet', label: 'Wallet' }
 	];
 </script>

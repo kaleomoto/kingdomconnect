@@ -248,9 +248,20 @@ Then(/^"([^"]+)" is shown in its own group at the top, tagged "YOURS"$/, async f
 });
 
 Given('I blocked Marcus', function () { return 'pending'; }); // blocking comes with file 23
-When(/^I tap "CONNECT" on (\w+)'s match card$/, function (_who) { return 'pending'; }); // Connect messages come with file 07
+When(/^I tap "CONNECT" on (\w+)'s match card$/, async function (who) {
+	await setItems(await this.db(), { actorId: me(this), kind: 'need', items: ['accounting'] });
+	const p = await person(this, who, 'Honolulu, HI, US', { offers: ['accounting'] });
+	const page = await matchPageInBrowser(this);
+	this.acted = true;
+	await page.locator(`[data-match="${p.name}"]`).first().getByRole('link', { name: `Connect with ${p.name}` }).click();
+	await page.waitForURL(/\/connect\/[0-9a-f-]{36}$/);
+	await page.waitForSelector('html[data-ready]');
+});
 Then('Marcus never appears in my matches', function () { return 'pending'; });
-Then(/^my Connect chat with (\w+) opens$/, function (_who) { return 'pending'; });
+Then(/^my Connect chat with (\w+) opens$/, async function (who) {
+	const p = await this.person(who);
+	assert.equal((await this._page.locator('.name').first().innerText()).trim(), p.name);
+});
 When("I open my church's group", function () { return 'pending'; }); // joining a church comes with church pages (file 09)
 Then('only people are listed there, no churches or businesses', function () { return 'pending'; });
 Given(/^Marcus and Rachel are married and turned on couple Connect$/, function () { return 'pending'; }); // file 08

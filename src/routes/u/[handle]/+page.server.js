@@ -5,6 +5,7 @@ import { listFeed } from '#lib/server/posts.js';
 import { catalog, offersAndNeeds } from '#lib/server/match.js';
 import { profileByHandle } from '#lib/server/profiles.js';
 import { loveAction } from '#lib/server/love-action.js';
+import { replyRate } from '#lib/server/messages.js';
 
 const TABS = ['posts', 'offers', 'needs', 'testimonials'];
 const norm = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -27,7 +28,7 @@ export async function load({ params, locals, url }) {
 		wallet = { TRUG: b.TRUG.main.amount, TRUT: b.TRUT.main.amount, TRUC: b.TRUC.main.amount };
 	}
 	return {
-		p, tab, wallet, saved: url.searchParams.has('saved'),
+		p, tab, wallet, saved: url.searchParams.has('saved'), replyRate: await replyRate(locals.db, p.id),
 		offers: lists.offers.map(row), needs: lists.needs.map(row),
 		posts: tab === 'posts' ? await listFeed(locals.db, { viewerId: locals.user.id, authorId: p.id }) : []
 	};
