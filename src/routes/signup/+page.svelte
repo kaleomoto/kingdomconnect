@@ -5,6 +5,10 @@
 	let { data, form } = $props();
 	let ready = $state(false);
 	let busy = $state(false);
+	let password = $state('');
+	let confirm = $state('');
+	// Shown once the second box has something in it; the server checks the same
+	const mismatch = $derived(confirm !== '' && confirm !== password);
 </script>
 
 <svelte:head><title>Join Kingdom Connect</title></svelte:head>
@@ -20,11 +24,17 @@
 	</div>
 	<div class="field">
 		<label class="label" for="password">Password</label>
-		<input id="password" name="password" type="password" minlength="8" autocomplete="new-password" required />
+		<input id="password" name="password" type="password" minlength="8" autocomplete="new-password" required bind:value={password} />
 		<p class="muted">At least 8 characters.</p>
 	</div>
+	<div class="field">
+		<label class="label" for="confirm">Confirm password</label>
+		<input id="confirm" name="confirm" type="password" autocomplete="new-password" required bind:value={confirm}
+			aria-invalid={mismatch} aria-describedby={mismatch ? 'confirm-note' : undefined} />
+		{#if mismatch}<p class="error" id="confirm-note" role="alert" data-password-mismatch>Passwords don’t match.</p>{/if}
+	</div>
 	{#if form?.error}<p class="error" role="alert">{form.error}</p>{/if}
-	<button class="btn block" disabled={busy || !ready}>Join the Community →</button>
+	<button class="btn block" disabled={busy || !ready || mismatch}>Join the Community →</button>
 	<p class="muted">Already a member? <a href="/signin">Sign in</a></p>
 </form>
 </div>

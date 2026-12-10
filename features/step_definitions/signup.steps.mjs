@@ -62,6 +62,43 @@ Then(/^the "Join the Community →" button is (enabled|disabled)$/, async functi
 	assert.equal(await joinButton(this._page).isDisabled(), state === 'disabled');
 	assert.equal((await joinButton(this._page).innerText()).trim(), 'Join the Community →');
 });
+// ── The password, typed twice ──
+const PASSWORD = 'correct horse battery';
+Given('I filled in the form to join', async function () {
+	const page = await form(this);
+	await page.getByLabel('Your name').fill('Kaleo Test');
+	await page.getByText('@kaleotest.tru is available').waitFor();
+	await page.getByLabel('Email').fill('kaleo@example.com');
+	await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+});
+When(/^I type (a different|the same) password in "Confirm password"$/, async function (which) {
+	await this._page.getByLabel('Confirm password').fill(which === 'the same' ? PASSWORD : 'correct horse batteries');
+});
+Then('joining signs me in', async function () {
+	await joinButton(this._page).click();
+	await this._page.waitForURL(/\/welcome$/);
+	const { rows } = await this._db.query(`select owner_id from handles where handle = 'kaleotest'`);
+	assert.equal(rows.length, 1);
+});
+When('someone sends the join form with two different passwords', async function () {
+	// Straight to the server, as a browser with the page's checks turned off would
+	const page = await this.page();
+	await this.open('/signup');
+	this.response = await page.request.post(`${new URL(page.url()).origin}/signup`, {
+		form: { name: 'Kaleo Test', handle: 'kaleotest', email: 'kaleo@example.com', password: PASSWORD, confirm: 'something else entirely' },
+		headers: { origin: new URL(page.url()).origin, 'x-sveltekit-action': 'true' }
+	});
+});
+Then('no account is made', async function () {
+	const { rows } = await this._db.query(`select 1 from handles where handle = 'kaleotest'`);
+	assert.equal(rows.length, 0);
+});
+Then(/^they see "([^"]+)"$/, async function (text) {
+	const body = await this.response.json();
+	assert.equal(body.type, 'failure');
+	assert.ok(body.data.includes(text), body.data);
+});
+
 Then(/^I see a note asking me to reword "([^"]+)"$/, async function (masked) {
 	const note = this._page.getByRole('alert').filter({ hasText: 'reword' });
 	await note.waitFor({ timeout: 5000 });

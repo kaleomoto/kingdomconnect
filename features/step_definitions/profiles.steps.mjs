@@ -421,7 +421,8 @@ Given(/^I joined as "([^"]+)" with username "([^"]+)"$/, async function (name, h
 	await page.getByLabel('Your name').fill(name);
 	await page.getByText(`@${handle}.tru is available`).waitFor();
 	await page.getByLabel('Email').fill(`${handle}@example.com`);
-	await page.getByLabel('Password').fill('correct horse battery');
+	await page.getByLabel('Password', { exact: true }).fill('correct horse battery');
+	await page.getByLabel('Confirm password').fill('correct horse battery');
 	await page.getByRole('button', { name: /^Join the Community/ }).click();
 	await page.waitForURL(/\/welcome$/);
 	await page.waitForSelector('html[data-ready]');

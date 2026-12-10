@@ -71,6 +71,20 @@ Feature: Joining Kingdom Connect
         | Kaleo Test | ka        | disabled |
         | Sh1t Head  | kaleotest | disabled |
 
+    Scenario: The password has to be typed twice, the same both times
+      Given I filled in the form to join
+      When I type a different password in "Confirm password"
+      Then I see "Passwords don’t match."
+      And I can't join
+      When I type the same password in "Confirm password"
+      Then the "Join the Community →" button is enabled
+      And joining signs me in
+
+    Scenario: The server turns away passwords that don't match
+      When someone sends the join form with two different passwords
+      Then no account is made
+      And they see "Passwords don’t match. Type the same password in both boxes."
+
     Scenario: A name with a filtered word shows a note under the field
       When I type "Sh1t Head" as my name
       Then I see a note asking me to reword "s**t"

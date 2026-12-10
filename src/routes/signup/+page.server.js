@@ -11,8 +11,10 @@ export const actions = {
 	default: async ({ request, locals, cookies, url }) => {
 		const f = await request.formData();
 		const values = { name: String(f.get('name') || ''), handle: String(f.get('handle') || ''), email: String(f.get('email') || '') };
+		const password = String(f.get('password') || '');
+		if (password !== String(f.get('confirm') ?? '')) return fail(400, { ...values, error: 'Passwords don’t match. Type the same password in both boxes.', field: 'confirm' });
 		try {
-			const { token } = await signUp(locals.db, { ...values, password: String(f.get('password') || '') });
+			const { token } = await signUp(locals.db, { ...values, password });
 			setSessionCookie(cookies, token, url);
 		} catch (e) {
 			if (e instanceof AccountError) return fail(400, { ...values, error: e.message, field: e.field });
