@@ -2,7 +2,7 @@
 // - db():     a fresh Postgres (PGlite) for this scenario, cloned from a migrated template in ~0.2s
 // - chain():  fresh TRUc and LedgerAnchor contracts on a shared local Hardhat chain
 // - page():   a browser page on the real SvelteKit app, which runs in this process against db()
-import { setWorldConstructor, World, After, AfterAll, BeforeStep, setDefaultTimeout } from '@cucumber/cucumber';
+import { setWorldConstructor, World, Before, After, AfterAll, BeforeStep, setDefaultTimeout } from '@cucumber/cucumber';
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { openDatabase, readMigrations } from '../../src/lib/server/db.js';
@@ -10,6 +10,7 @@ import { prepareDatabase } from '../../src/lib/server/app.js';
 import { signUp, createOrganization, setOrgRole } from '../../src/lib/server/accounts.js';
 import { postTransaction, ownerWalletId, systemWalletId, balancesFor } from '../../src/lib/server/ledger.js';
 import { slugifyHandle, parseEntry, ENTRY_UNIT } from '../../src/lib/units.js';
+import { TEST_ENV, fake, routeProviders } from './fake-providers.mjs';
 
 setDefaultTimeout(90_000);
 
@@ -39,9 +40,13 @@ function startChain() {
 
 // ── App and browser (started once, on first use) ──
 const APP_PORT = 5179;
+// localhost, not 127.0.0.1: browsers treat it as secure, so Apple's SameSite=None; Secure cookie works over http
+export const APP_URL = `http://localhost:${APP_PORT}`;
 let vite = null, appReady = null, browser = null;
 function startApp() {
 	appReady ||= (async () => {
+		// Google and Apple sign-in, set up with test keys (see fake-providers.mjs)
+		Object.assign(process.env, TEST_ENV);
 		const { createServer } = await import('vite');
 		vite = await createServer({ server: { port: APP_PORT, strictPort: true, hmr: false }, logLevel: 'error' });
 		await vite.listen();
@@ -186,8 +191,9 @@ export class KingdomWorld extends World {
 		if (this._page) return this._page;
 		await this.db();
 		await startApp();
-		this._ctx = await browser.newContext({ viewport: { width: 430, height: 900 }, baseURL: `http://127.0.0.1:${APP_PORT}` });
+		this._ctx = await browser.newContext({ viewport: { width: 430, height: 900 }, baseURL: APP_URL });
 		this._page = await this._ctx.newPage();
+		await routeProviders(this._page);
 		return this._page;
 	}
 
@@ -231,6 +237,10 @@ BeforeStep(async function ({ pickleStep }) {
 		this.pendingMe = null;
 		this.me = await this.person(name, handle);
 	}
+});
+
+Before(function () {
+	fake.reset();
 });
 
 After(async function () {

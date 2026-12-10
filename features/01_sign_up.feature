@@ -128,6 +128,75 @@ Feature: Joining Kingdom Connect
       When I open a link in the older form "#/p/<postId>?from=marcust"
       Then it is treated the same as the newer "#p.<postId>.marcust" form
 
+  Rule: People can join and sign in with Google or Apple
+    Kingdom Connect never sees a Google or Apple password. Google or Apple confirms who the person
+    is, and Kingdom Connect checks that the confirmation really came from them, for this app, before
+    trusting it. An account found by email is never taken over: it has to connect Google or Apple
+    itself, after signing in.
+
+    Scenario: Joining with Google
+      When I choose "Continue with Google" and Google confirms I'm "Leilani Kahale" at "leilani@gmail.com"
+      Then I'm asked to choose my name and .tru username, with "Leilani Kahale" and "leilanikahale" suggested
+      When I finish joining
+      Then I'm signed in as @leilanikahale.tru
+      And my account has no password, so I sign in with Google
+
+    Scenario: Joining with Apple, with my email hidden
+      When I choose "Continue with Apple" and Apple confirms I'm "Leilani Kahale" with a private relay email
+      Then I'm asked to choose my name and .tru username, with "Leilani Kahale" and "leilanikahale" suggested
+      When I finish joining
+      Then I'm signed in as @leilanikahale.tru
+      And my account uses Apple's private relay email
+
+    Scenario: Signing in again
+      Given I joined with Google as "leilani@gmail.com"
+      When I choose "Continue with Google" and Google confirms it's me again
+      Then I'm signed in to the same account, without being asked for a username
+
+    Scenario: Apple shares my name only the first time
+      Given I joined with Apple
+      When I choose "Continue with Apple" again and Apple sends no name
+      Then I'm signed in to the same account, without being asked for a username
+
+    Scenario: An email that already has an account isn't taken over
+      Given a member joined with a password using "leilani@gmail.com"
+      When I choose "Continue with Google" and Google confirms I'm "Leilani Kahale" at "leilani@gmail.com"
+      Then I'm not signed in
+      And I see "An account already uses leilani@gmail.com. Sign in with your password, then connect Google on your Account page."
+
+    Scenario: Connecting Google to my account
+      Given I joined with a password using "leilani@gmail.com"
+      When I connect Google on my Account page and Google confirms I'm "Leilani Kahale" at "leilani@gmail.com"
+      Then my Account page shows Google as connected
+      And I can sign in with Google or with my password
+
+    Scenario: A Google account connected to another member can't be connected again
+      Given another member connected Google as "leilani@gmail.com"
+      And I joined with a password using "kaleo@example.com"
+      When I connect Google on my Account page and Google confirms it's that same Google account
+      Then I see "That Google account is already connected to another member."
+
+    Scenario: A reply that doesn't match the sign-in we started is refused
+      When a Google sign-in reply arrives with a state that doesn't match the one we sent
+      Then I'm not signed in
+      And I see "That sign-in didn't work. Please try again."
+
+    Scenario Outline: An identity token that isn't from Google for this app is refused
+      When Google's reply carries an identity token <problem>
+      Then I'm not signed in
+      And I see "That sign-in didn't work. Please try again."
+
+      Examples:
+        | problem                     |
+        | signed by someone else      |
+        | issued for another app      |
+        | that has expired            |
+        | for a different sign-in     |
+
+    Scenario: Cancelling at Google
+      When I choose "Continue with Google" and then cancel at Google
+      Then I'm back on the sign-in page and not signed in
+
   Rule: The front page shows how to reach Kingdom Connect
 
     Scenario: The support email is shown on the front page

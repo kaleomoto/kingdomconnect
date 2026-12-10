@@ -5,7 +5,9 @@ import { defineConfig } from 'vite';
 export default defineConfig({
 	plugins: [
 		sveltekit({
-			adapter: adapter()
+			adapter: adapter(),
+			// Sign in with Apple replies with a form POST from Apple's site (to /auth/apple/callback)
+			csrf: { trustedOrigins: ['https://appleid.apple.com'] }
 		})
 	],
 	// PGlite (the local Postgres) loads its own WebAssembly files, so it isn't bundled

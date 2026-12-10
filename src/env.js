@@ -21,5 +21,12 @@ export const variables = defineEnvVars({
 	PRICE_MAX_AGE_SECONDS: optional('A BNB price older than this is not used. Default 3600'),
 	LOCAL_UNLOCKED_SIGNERS: optional('true: sign with the local test chain’s unlocked accounts (chain 31337 only)'),
 	DEV_BRIDGE_PRIVATE_KEY: optional('Testnet only. The live app signs through a key management service.'),
-	DEV_ANCHOR_PRIVATE_KEY: optional('Testnet only. The live app signs through a key management service.')
+	DEV_ANCHOR_PRIVATE_KEY: optional('Testnet only. The live app signs through a key management service.'),
+	APP_ORIGIN: optional('This site’s address, e.g. https://kingdomconnect.app, used in Google and Apple redirect URLs. Default: the request’s own origin'),
+	GOOGLE_CLIENT_ID: optional('Google sign-in: the OAuth client ID from Google Cloud'),
+	GOOGLE_CLIENT_SECRET: optional('Google sign-in: the OAuth client secret'),
+	APPLE_CLIENT_ID: optional('Sign in with Apple: the Services ID (e.g. app.kingdomconnect.signin)'),
+	APPLE_TEAM_ID: optional('Sign in with Apple: your Apple Developer team ID'),
+	APPLE_KEY_ID: optional('Sign in with Apple: the key ID of the Sign in with Apple key'),
+	APPLE_PRIVATE_KEY: optional('Sign in with Apple: the contents of the .p8 key file')
 });

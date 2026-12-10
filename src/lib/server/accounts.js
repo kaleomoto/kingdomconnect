@@ -23,6 +23,7 @@ export async function hashPassword(password) {
 	return `scrypt$${salt.toString('base64')}$${key.toString('base64')}`;
 }
 export async function verifyPassword(password, stored) {
+	if (!stored) return false; // accounts made with Google or Apple have no password
 	const [alg, salt, hash] = String(stored).split('$');
 	if (alg !== 'scrypt') return false;
 	const key = /** @type {Buffer} */ (await scrypt(password, Buffer.from(salt, 'base64'), 64));
@@ -54,32 +55,42 @@ export async function resolveHandle(q, handle) {
 const emailOk = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 
 /** @returns {Promise<{ accountId: string, token: string }>} */
-export async function signUp(db, { name, handle, email, password }) {
+/** Check a name and .tru username the way the sign-up form does; returns the cleaned values */
+export function checkProfile({ name, handle }) {
 	name = String(name || '').trim();
-	email = String(email || '').trim().toLowerCase();
 	const h = slugifyHandle(handle || name);
 	if (name.length < 1 || name.length > 60) throw new AccountError('name', 'Enter your name', 'name');
 	if (!textIsClean(name)) throw new AccountError('name', "That name isn't allowed — please reword it.", 'name');
 	if (!handleIsWellFormed(h)) throw new AccountError('handle', 'Your .tru name needs 3–20 letters, numbers or _', 'handle');
 	if (!usernameIsClean(h)) throw new AccountError('handle', "That username isn't allowed — please pick another.", 'handle');
+	return { name, handle: h };
+}
+
+/** Make the account, its .tru name and its wallets inside a transaction */
+export async function insertAccount(q, { email, passwordHash = null, name, handle }) {
+	if ((await q.query(`select 1 from accounts where email = $1`, [email])).rows.length) throw new AccountError('email', 'An account already uses that email', 'email');
+	if ((await q.query(`select 1 from handles where handle = $1`, [handle])).rows.length) throw new AccountError('handle', `@${handle}.tru is already taken`, 'handle');
+	const { rows } = await q.query(`insert into accounts (email, password_hash, display_name) values ($1, $2, $3) returning id`, [email, passwordHash, name]);
+	const id = rows[0].id;
+	await q.query(`insert into handles (handle, owner_type, owner_id) values ($1, 'person', $2)`, [handle, id]);
+	await createOwnerWallets(q, 'person', id);
+	return id;
+}
+
+export async function signUp(db, { name, handle, email, password }) {
+	const profile = checkProfile({ name, handle });
+	email = String(email || '').trim().toLowerCase();
 	if (!emailOk(email)) throw new AccountError('email', 'Enter a valid email address', 'email');
 	if (String(password || '').length < 8) throw new AccountError('password', 'Use at least 8 characters for your password', 'password');
 	const passwordHash = await hashPassword(password);
-	const accountId = await db.transaction(async (q) => {
-		if ((await q.query(`select 1 from accounts where email = $1`, [email])).rows.length) throw new AccountError('email', 'An account already uses that email', 'email');
-		if ((await q.query(`select 1 from handles where handle = $1`, [h])).rows.length) throw new AccountError('handle', `@${h}.tru is already taken`, 'handle');
-		const { rows } = await q.query(`insert into accounts (email, password_hash, display_name) values ($1, $2, $3) returning id`, [email, passwordHash, name]);
-		const id = rows[0].id;
-		await q.query(`insert into handles (handle, owner_type, owner_id) values ($1, 'person', $2)`, [h, id]);
-		await createOwnerWallets(q, 'person', id);
-		return id;
-	});
+	const accountId = await db.transaction((q) => insertAccount(q, { email, passwordHash, ...profile }));
 	return { accountId, token: await createSession(db, accountId) };
 }
 
 export async function signIn(db, { email, password }) {
 	const { rows } = await db.query(`select id, password_hash from accounts where email = $1 and deleted_at is null`, [String(email || '').trim().toLowerCase()]);
 	const ok = rows[0] && (await verifyPassword(String(password || ''), rows[0].password_hash));
+	if (!ok && rows[0] && !rows[0].password_hash) throw new AccountError('credentials', 'This account signs in with Google or Apple. Use the button below.');
 	if (!ok) throw new AccountError('credentials', "That email and password don't match an account");
 	return { accountId: rows[0].id, token: await createSession(db, rows[0].id) };
 }

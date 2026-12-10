@@ -13,6 +13,8 @@
 	</div>
 	{#if data.user && data.user.handle !== data.who.handle}
 		<a class="btn secondary" href={`/wallet?to=${data.who.handle}`}>Send TRUcoin</a>
+	{:else if data.user}
+		<a class="btn secondary" href="/account">Account</a>
 	{/if}
 </section>
 

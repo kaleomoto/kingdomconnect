@@ -10,10 +10,14 @@ import { payDailyGrants } from '#lib/server/money.js';
 const migrations = Object.entries(import.meta.glob('/db/migrations/*.sql', { query: '?raw', import: 'default', eager: true }))
 	.map(([file, sql]) => ({ name: file.split('/').pop(), sql: /** @type {string} */ (sql) }));
 
-const MEMBERS_ONLY = ['/feed', '/wallet', '/u/'];
+const MEMBERS_ONLY = ['/feed', '/wallet', '/u/', '/account'];
 
 /** @type {import('@sveltejs/kit').Handle} */
 export async function handle({ event, resolve }) {
+	// Apple is trusted to post a form to its own callback (vite.config.js), and nowhere else
+	if (event.request.method !== 'GET' && event.request.headers.get('origin') === 'https://appleid.apple.com' && event.url.pathname !== '/auth/apple/callback') {
+		return new Response('Cross-site POST form submissions are forbidden', { status: 403 });
+	}
 	const { db } = await getApp({ databaseUrl: env.DATABASE_URL, dataDir: env.PGLITE_DIR || './.data/pglite', migrations });
 	event.locals.db = db;
 	const token = event.cookies.get('kc_session') || null;

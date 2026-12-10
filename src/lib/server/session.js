@@ -9,4 +9,4 @@ export function clearSessionCookie(cookies) {
 	cookies.delete(SESSION_COOKIE, { path: '/' });
 }
 /** Only follow ?next= to pages on this site */
-export const safeNext = (next) => (typeof next === 'string' && next.startsWith('/') && !next.startsWith('//') ? next : '/feed');
+export const safeNext = (next) => (typeof next === 'string' && /^\/(?![\/\\])/.test(next) && !next.includes('\\') ? next : '/feed');

@@ -33,7 +33,7 @@ The browser checks need Chromium for Playwright (`npx playwright install chromiu
 
 ### How the Gherkin spec runs
 
-`features/` is a copy of the spec. Cucumber runs every scenario, 1,472 once outlines are expanded:
+`features/` is a copy of the spec. Cucumber runs every scenario, 1,485 once outlines are expanded:
 
 - **Passes**: every step ran against the app and held.
 - **Pending**: a step reached a feature the app doesn't have yet, such as groups or the Supporting list.
@@ -42,7 +42,9 @@ The browser checks need Chromium for Playwright (`npx playwright install chromiu
 
 Step code lives in `features/step_definitions/`. Each scenario gets its own fresh database, cloned
 from a migrated template in about 0.2 seconds. Sign-up (file 01) runs in a real browser against the
-SvelteKit app, which Cucumber starts in its own process. The ledger and server files (13, 29, 30)
+SvelteKit app, which Cucumber starts in its own process. Google and Apple are played by
+`features/support/fake-providers.mjs`, which answers their sign-in pages in the browser and their
+token and key endpoints on the server, with test keys. The ledger and server files (13, 29, 30)
 call the server's own functions. The chain file (31) deploys fresh contracts for each scenario on a
 local Hardhat chain.
 
@@ -58,6 +60,7 @@ src/lib/server/db.js          One database interface: Postgres pool (Supabase) o
 src/lib/server/ledger.js      The double-entry ledger: postTransaction, balances, history, hash chain
 src/lib/server/money.js       Sending, daily grants, church and business withdrawals
 src/lib/server/accounts.js    Sign-up, sign-in, sessions, .tru names, churches, businesses and roles
+src/lib/server/oauth.js       Sign in with Google and Apple: identity tokens, connecting, joining
 src/lib/server/posts.js       Posts, the feed and loves
 src/lib/server/checks.js      Nightly checks; a failure alerts admins and pauses TRUc withdrawals
 src/lib/server/chain/         The bridge to BNB Smart Chain: withdrawals and their fees, deposits, fingerprints
@@ -119,6 +122,50 @@ Signing keys: locally, the Hardhat test accounts sign. On the testnet you may se
 live app, replace `signerFor` in `src/lib/server/chain/bridge.js` with your key management service's
 signer, so private keys never sit in the app's settings.
 
+## Sign in with Google and Apple
+
+Members can join and sign in with Google or Apple, and connect either to an existing account on their
+Account page. Each button appears only once its settings are filled in.
+
+- The server keeps each sign-in in progress (state, PKCE verifier, nonce) in the database. The
+  browser holds only the state, so a reply that didn't come from the sign-in it started is refused.
+- The identity token comes straight from Google's or Apple's token endpoint, and is still checked:
+  signature against their published keys, issuer, audience (this app), expiry and nonce.
+- An account is never found by email and taken over. If the email already has an account, its owner
+  signs in with their password and connects Google or Apple on the Account page.
+- New members choose their name and .tru username after Google or Apple confirms them. Their account
+  has no password.
+- Apple shares the person's name only the first time, and may share a private relay email instead of
+  the real one. Both are handled.
+- Apple replies with a form POST from its own site. `vite.config.js` trusts that origin, and
+  `hooks.server.js` limits it to `/auth/apple/callback`.
+
+**Google** (Google Cloud console → APIs & Services):
+1. Set up the OAuth consent screen with the app's name, support email and privacy policy link.
+2. Create an OAuth client ID of type "Web application".
+3. Authorized redirect URI: `https://<your domain>/auth/google/callback`. For local testing, also add
+   `http://localhost:5173/auth/google/callback`.
+4. Put the client ID and secret in `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+
+**Apple** (Apple Developer account → Certificates, Identifiers & Profiles):
+1. Turn on "Sign in with Apple" for the app's App ID.
+2. Create a Services ID (for example `app.kingdomconnect.signin`) and turn on Sign in with Apple
+   for it. Add your domain and the return URL `https://<your domain>/auth/apple/callback`.
+   Apple only accepts https addresses on a real domain, so Sign in with Apple can't be tried on
+   localhost; use a preview deployment.
+3. Create a key with Sign in with Apple enabled and download the .p8 file (Apple lets you download it once).
+4. Set `APPLE_CLIENT_ID` (the Services ID), `APPLE_TEAM_ID`, `APPLE_KEY_ID`, and `APPLE_PRIVATE_KEY`
+   (the .p8 file's contents). Keep the key in Vercel's settings, never in the repo.
+5. If you use Apple's private relay emails and later send members email, register your sending
+   domain with Apple's private email relay service.
+
+Set `APP_ORIGIN` (for example `https://kingdomconnect.app`) if the site is reached by more than one
+address, so the redirect URLs always match what Google and Apple have on file.
+
+Before launch, replace the plain "Continue with Google" and "Continue with Apple" buttons in
+`src/lib/components/ProviderButtons.svelte` with the official button artwork from Google's and Apple's
+branding guidelines. App Store review checks the Apple button.
+
 ## Running with a local chain
 
 ```sh
@@ -154,7 +201,8 @@ docs) or a fixed `BNB_USD_PRICE` on the testnet. Then issue the genesis TRUc fro
 
 ## What's built, and what's next
 
-Built: accounts, sessions and .tru names shared by people, churches and businesses; church and
+Built: accounts, sessions and .tru names shared by people, churches and businesses; signing in with
+a password, Google or Apple; church and
 business roles (admin, moderator, treasurer), with treasurers able to withdraw and send; the feed with
 posts and loves; the wallet with sending, history, daily grants, TRUc withdrawals and deposits; the
 ledger, its nightly checks and its fingerprints on chain; the scheduled jobs.

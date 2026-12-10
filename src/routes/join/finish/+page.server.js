@@ -1,0 +1,32 @@
+// Someone Google or Apple confirmed chooses their name and .tru username, then their account is made
+import { fail, redirect } from '@sveltejs/kit';
+import { AccountError } from '#lib/server/accounts.js';
+import { finishJoining, pendingIdentity } from '#lib/server/oauth.js';
+import { setSessionCookie } from '#lib/server/session.js';
+import { slugifyHandle } from '#lib/units.js';
+import { PENDING_COOKIE } from '../../auth/cookies.js';
+
+/** @type {import('./$types').PageServerLoad} */
+export async function load({ locals, cookies }) {
+	if (locals.user) redirect(303, '/feed');
+	const p = await pendingIdentity(locals.db, cookies.get(PENDING_COOKIE));
+	if (!p) redirect(303, '/signin?notice=expired');
+	return { providerName: p.providerName, email: p.email, suggestedName: p.suggestedName || '', suggestedHandle: slugifyHandle(p.suggestedName || '') };
+}
+
+/** @type {import('./$types').Actions} */
+export const actions = {
+	default: async ({ request, locals, cookies, url }) => {
+		const f = await request.formData();
+		const values = { name: String(f.get('name') || ''), handle: String(f.get('handle') || '') };
+		try {
+			const { token } = await finishJoining(locals.db, { pendingId: String(cookies.get(PENDING_COOKIE) || ''), ...values });
+			setSessionCookie(cookies, token, url);
+			cookies.delete(PENDING_COOKIE, { path: '/' });
+		} catch (e) {
+			if (e instanceof AccountError) return fail(400, { ...values, error: e.message, field: e.field });
+			throw e;
+		}
+		redirect(303, '/feed');
+	}
+};
