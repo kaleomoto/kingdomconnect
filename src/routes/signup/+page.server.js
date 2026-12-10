@@ -18,6 +18,6 @@ export const actions = {
 			if (e instanceof AccountError) return fail(400, { ...values, error: e.message, field: e.field });
 			throw e;
 		}
-		redirect(303, '/feed');
+		redirect(303, '/welcome'); // setting up a profile is optional (file 01)
 	}
 };

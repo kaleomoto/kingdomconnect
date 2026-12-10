@@ -3,7 +3,7 @@
 	import { untrack } from 'svelte';
 	import { formatEntry, formatLarge, formatTruc } from '#lib/units.js';
 	let { data, form } = $props();
-	let token = $state(untrack(() => form?.token ?? 'TRUG'));
+	let token = $state(untrack(() => form?.token ?? data.token ?? 'TRUG'));
 	let busy = $state(false);
 	const key = () => (globalThis.crypto?.randomUUID?.() ?? String(Math.random()));
 	let sendKey = $state(key());

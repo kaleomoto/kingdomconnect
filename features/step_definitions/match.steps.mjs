@@ -55,10 +55,11 @@ When('I tap "Done ✓"', async function () {
 	while (await done.count()) await done.first().click();
 });
 Then('my profile lists those offers and needs', async function () {
-	const page = await this.open(`/u/${this.me.handle}`);
-	const lists = page.getByRole('region', { name: 'Offers and needs' });
-	for (const item of this.picked.offer) await lists.locator('.chip.o').filter({ hasText: item }).waitFor();
-	for (const item of this.picked.need) await lists.locator('.chip.n').filter({ hasText: item }).waitFor();
+	// The profile's Offers and Needs sections list them as rows
+	for (const [tab, kind] of [['offers', 'offer'], ['needs', 'need']]) {
+		const page = await this.open(`/u/${this.me.handle}?tab=${tab}`);
+		for (const item of this.picked[kind]) await page.locator(`[data-profile-item="${kind}"]`).filter({ hasText: item }).waitFor();
+	}
 });
 
 When(/^I search (offers|needs) for "([^"]+)"$/, async function (which, text) {

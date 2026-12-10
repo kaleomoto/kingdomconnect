@@ -166,8 +166,11 @@ Given(/^I am (?:an? )?(admin|treasurer|moderator|member) of "([^"]+)"$/, async f
 	this.myOrg = o;
 	if ((await this.balance({ type: o.kind, id: o.id }, 'TRUG')) === 0n) await this.setBalance({ type: o.kind, id: o.id }, 'TRUG', 1000n);
 });
+// Before anything happens this sets the balance; after an action it checks it
 Given(/^the (church|business) wallet holds ([\d,]+) TRUgv$/, async function (_k, n) {
-	await this.setBalance({ type: this.myOrg.kind, id: this.myOrg.id }, 'TRUG', BigInt(n.replace(/,/g, '')));
+	const org = { type: this.myOrg.kind, id: this.myOrg.id }, want = BigInt(n.replace(/,/g, ''));
+	if (this.acted || this.sent) return assert.equal(await this.balance(org, 'TRUG'), want);
+	await this.setBalance(org, 'TRUG', want);
 });
 async function orgWithdraw(world, amount) {
 	const org = { type: world.myOrg.kind, id: world.myOrg.id };
@@ -182,9 +185,6 @@ When('I try to withdraw from the church wallet', async function () { await orgWi
 Then('the withdrawal goes through', function () { assert.ok(this.result?.tx, this.message); });
 Then(/^I receive ([\d,]+) TRUgv$/, async function (n) {
 	assert.equal(await this.balance(me(this), 'TRUG'), this.sent.toBefore + BigInt(n.replace(/,/g, '')));
-});
-Then(/^the (church|business) wallet holds ([\d,]+) TRUgv$/, async function (_k, n) {
-	assert.equal(await this.balance({ type: this.myOrg.kind, id: this.myOrg.id }, 'TRUG'), BigInt(n.replace(/,/g, '')));
 });
 Then(/^the (?:church|business)'s history shows "(.+)"$/, async function (text) {
 	const h = await historyFor(this._db, [await ownerWalletId(this._db, this.myOrg.kind, this.myOrg.id, 'main', 'TRUG')], 20);

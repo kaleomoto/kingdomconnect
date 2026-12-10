@@ -124,6 +124,26 @@ Signing keys: locally, the Hardhat test accounts sign. On the testnet you may se
 live app, replace `signerFor` in `src/lib/server/chain/bridge.js` with your key management service's
 signer, so private keys never sit in the app's settings.
 
+## Profiles, Supporters and Supporting
+
+- **Setting up** (`/welcome`, right after joining) is optional: bio, job title, website, where you
+  live and up to 10 churches. A church that isn't listed yet can be made on the spot (city and state
+  needed); its maker becomes its admin and a member. One account can make 3 church pages a day.
+  "Skip for now" keeps whichever words are clean and drops any with a filtered word.
+- **Editing** (`/profile/edit`): name, .tru name (only if no one else has it; changes go in the audit
+  log), photo, bio (150 characters, an emoji counting as one), job, website (stored as a plain
+  address, always linked as `https://`), place, time zone and churches. "Save Profile" stays off while
+  anything has a filtered word or the .tru name is taken; the server checks the same rules.
+- **Photos** are cropped to a centered square in the browser and sent as a JPEG. The server only keeps
+  square JPEGs up to 1024 pixels and 300 KB (in `profile_photos`), serves them to signed-in members
+  only, and changes the address each time a photo changes.
+- **Time zone**: "auto" means from where the profile says you live, never from the phone, so
+  travelling doesn't change what others see. Messages will use it when they're built.
+- **Supporters and Supporting** are one table: sending a love adds a row, and both lists read it, so
+  they always agree. Only the supporter can remove their row. Each member can feature up to 100
+  accounts on each list in numbered slots; pinning into a taken slot moves the rest down, and a pin
+  goes when the support does.
+
 ## Sign in with Google and Apple
 
 Members can join and sign in with Google or Apple, and connect either to an existing account on their
@@ -206,13 +226,16 @@ docs) or a fixed `BNB_USD_PRICE` on the testnet. Then issue the genesis TRUc fro
 ## What's built, and what's next
 
 Built: accounts, sessions and .tru names shared by people, churches and businesses; signing in with
-a password, Google or Apple; MatchConnect (offers and needs, match scores, city, state, country and
-app-wide groups); church and
+a password, Google or Apple; optional profile setup after joining, with church pages made on the
+spot; profiles (photo, bio, job, website, churches, place, time zone), Supporters and Supporting
+from loves, with up to 100 numbered pins on each list; MatchConnect (offers and needs, match scores,
+city, state, country and app-wide groups); church and
 business roles (admin, moderator, treasurer), with treasurers able to withdraw and send; the feed with
 posts and loves; the wallet with sending, history, daily grants, TRUc withdrawals and deposits; the
 ledger, its nightly checks and its fingerprints on chain; the scheduled jobs.
 
-Next, roughly in spec order: profiles and Supporting (02), comments and sharing (04), churches' and
+Next, roughly in spec order: messages (07, which the profile's Connect, Request and I can help
+buttons will open), comments and sharing (04), churches' and
 businesses' pages (09, 10), groups (28), the word filter's blocking rules (23), the Jubilee Supply's
 account connection and exchange (15), buying credits (14), and the admin panel (25), which will give the TRUc price a screen.
 

@@ -23,6 +23,7 @@ export async function load({ locals, url }) {
 		},
 		history: await historyFor(locals.db, ids, 50),
 		to: toHandle(url.searchParams.get('to')),
+		token: ['TRUG', 'TRUT', 'TRUC'].includes(url.searchParams.get('token') ?? '') ? url.searchParams.get('token') : null,
 		chain: cfg
 			? {
 					network: cfg.networkName,

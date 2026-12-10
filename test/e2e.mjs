@@ -29,7 +29,15 @@ async function signUp(page, name, email) {
 	await page.getByLabel('Email').fill(email);
 	await page.getByLabel('Password').fill('correct horse battery');
 	await page.getByRole('button', { name: 'Join the Community' }).click();
-	await page.waitForURL(/\/feed$/);
+	// New members can set up their profile first; the daily grant arrives on that first page
+	await page.waitForURL(/\/welcome$/);
+	await page.waitForSelector('html[data-ready]');
+	const grant = await page.getByRole('status').filter({ hasText: '+10 TRUgv' }).innerText().catch(() => '');
+	await shot(page, `02b-welcome-${name.split(' ')[0].toLowerCase()}`);
+	await page.getByRole('button', { name: 'Skip for now' }).click();
+	await page.waitForURL(/\/match$/);
+	await go(page, '/feed');
+	return grant;
 }
 
 const alice = { name: `Alice ${run}`, handle: `alice${run}`, email: `alice.${run}@example.com` };
@@ -62,9 +70,8 @@ await step('sign-up suggests a .tru name from the name and checks it', async () 
 	await shot(a, '02-signup');
 });
 
-await step('Alice joins, lands on the feed and gets her daily grant', async () => {
-	await signUp(a, alice.name, alice.email);
-	await a.getByRole('status').filter({ hasText: '+10 TRUgv' }).waitFor();
+await step('Alice joins, skips profile setup, and gets her daily grant', async () => {
+	assert.match(await signUp(a, alice.name, alice.email), /\+10 TRUgv/);
 });
 
 await step('the word filter blocks a bad post before it is sent', async () => {
@@ -149,12 +156,32 @@ await step('Alice signs out and back in, and sees 10 + 5 + 3 = 18 TRUgv', async 
 	await shot(a, '06-wallet-alice');
 });
 
-await step('profile pages show a member’s posts and a send link', async () => {
+await step('profile pages show posts, Supporters, and send money', async () => {
 	await go(b, `/u/${alice.handle}`);
 	await b.getByText(`praying! (${run})`).waitFor();
-	await b.getByRole('link', { name: /Send TRUcoin/ }).click();
+	// Bob's love made him one of Alice's supporters
+	assert.equal((await b.locator('[data-profile-count="Supporters"] strong').innerText()).trim(), '1');
+	await shot(b, '08-profile-alice');
+	await b.getByRole('button', { name: /Send money/ }).click();
+	await b.getByRole('link', { name: 'Send TRUg' }).click();
 	await b.waitForURL(/\/wallet\?to=/);
 	assert.equal(await b.getByLabel('To', { exact: true }).inputValue(), `@${alice.handle}.tru`);
+});
+
+await step('Alice edits her profile and sees Bob among her supporters', async () => {
+	await go(a, `/u/${alice.handle}`);
+	await a.getByRole('link', { name: 'Edit profile' }).click();
+	await a.waitForURL(/\/profile\/edit$/);
+	await a.waitForSelector('html[data-ready]');
+	await a.getByLabel('Bio').fill('Mom of three. I love to bake and help with tutoring.');
+	await a.getByLabel('Job title').fill('Teacher');
+	await a.getByRole('button', { name: 'Save Profile' }).click();
+	await a.waitForURL(new RegExp(`/u/${alice.handle}\\?saved=1$`));
+	await a.getByText('Mom of three.').waitFor();
+	await shot(a, '09-profile-alice-own');
+	await go(a, `/u/${alice.handle}/supporters`);
+	await a.locator(`[data-support-row="${bob.handle}"]`).waitFor();
+	await shot(a, '10-supporters-alice');
 });
 
 await step('the page never scrolls sideways on a phone', async () => {

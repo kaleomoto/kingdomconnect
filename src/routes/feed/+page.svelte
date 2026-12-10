@@ -11,7 +11,7 @@
 
 <svelte:head><title>Home · Kingdom Connect</title></svelte:head>
 
-<form method="POST" action="?/post" class="card" use:enhance={() => { busy = true; return async ({ result, update }) => { if (result.type === 'success') content = ''; await update({ reset: false }); busy = false; }; }}>
+<form id="compose" method="POST" action="?/post" class="card" use:enhance={() => { busy = true; return async ({ result, update }) => { if (result.type === 'success') content = ''; await update({ reset: false }); busy = false; }; }}>
 	<label class="label" for="content">Share with the community</label>
 	<div class="row" role="radiogroup" aria-label="Post type" style="margin-bottom:8px">
 		{#each TYPES as [k, l]}

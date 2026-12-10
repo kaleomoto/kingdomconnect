@@ -28,7 +28,7 @@ export async function createPost(db, { actorId, type = 'post', content }) {
 /** The newest posts, with each author's name and .tru name and the TRUgv loved so far */
 export async function listFeed(db, { viewerId, limit = 50, authorId = null }) {
 	const { rows } = await db.query(
-		`select p.id, p.type, p.content, p.created_at, p.author_id, a.display_name as author_name, h.handle as author_handle,
+		`select p.id, p.type, p.content, p.created_at, p.author_id, a.display_name as author_name, h.handle as author_handle, a.photo_version,
 		        coalesce(sum(l.amount), 0)::text as loved, count(l.id)::int as love_count,
 		        coalesce(sum(l.amount) filter (where l.account_id = $1), 0)::text as my_love
 		 from posts p
@@ -36,13 +36,13 @@ export async function listFeed(db, { viewerId, limit = 50, authorId = null }) {
 		 left join handles h on h.owner_type = 'person' and h.owner_id = p.author_id
 		 left join loves l on l.post_id = p.id
 		 where p.deleted_at is null and p.group_id is null and ($3::uuid is null or p.author_id = $3)
-		 group by p.id, a.display_name, h.handle
+		 group by p.id, a.display_name, a.photo_version, h.handle
 		 order by p.created_at desc limit $2`,
 		[viewerId || null, limit, authorId]
 	);
 	return rows.map((r) => ({
 		id: r.id, type: r.type, content: r.content, at: new Date(r.created_at).toISOString(),
-		authorId: r.author_id, authorName: r.author_name, authorHandle: r.author_handle,
+		authorId: r.author_id, authorName: r.author_name, authorHandle: r.author_handle, authorPhoto: r.photo_version > 0 ? `/photo/${r.author_id}?v=${r.photo_version}` : null,
 		loved: r.loved, loveCount: r.love_count, myLove: r.my_love, mine: r.author_id === viewerId
 	}));
 }
@@ -64,6 +64,8 @@ export async function lovePost(db, { actorId, postId, amount, idempotencyKey = n
 		entries: [{ walletId: from, amount: -amount }, { walletId: to, amount }],
 		within: async (q, tx) => {
 			await q.query(`insert into loves (post_id, account_id, amount, ledger_tx) values ($1, $2, $3, $4)`, [postId, actorId, amount.toString(), tx.id]);
+			// Sending a love makes you a supporter of the post's author (file 02)
+			await q.query(`insert into supports (supporter_id, target_type, target_id) values ($1, $2, $3) on conflict do nothing`, [actorId, post.author_type, post.author_id]);
 		}
 	});
 }

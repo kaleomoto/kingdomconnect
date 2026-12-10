@@ -84,7 +84,7 @@ When('I finish joining', async function () {
 	const join = page.getByRole('button', { name: /^Join the Community/ });
 	await page.waitForFunction(() => !document.querySelector('button.btn.block')?.disabled);
 	await join.click();
-	await page.waitForURL(/\/feed$/);
+	await page.waitForURL(/\/welcome$/); // new members can set up their profile first (file 01)
 	await page.waitForSelector('html[data-ready]');
 });
 Then(/^I'm signed in as @(\w+)\.tru$/, async function (handle) {
