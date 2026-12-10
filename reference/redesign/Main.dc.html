@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kingdom Connect — Home feed</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#0F766E}a:hover{color:#0B5D57}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #FFFFFF; font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif; color: #111418; font-size: 15px">
+
+  <!-- Header -->
+  <header style="display: flex; align-items: center; justify-content: space-between; padding: 10px 8px 6px 16px">
+    <div style="display: flex; align-items: center; gap: 9px">
+      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect x="5" y="5" width="18" height="18" rx="4.5" transform="rotate(45 14 14)" fill="#5FE6DD"></rect><path d="M14 19.2s-4.6-2.8-5.5-5.4c-.6-1.8.6-3.8 2.6-3.8 1.3 0 2.2.7 2.9 1.6.7-.9 1.6-1.6 2.9-1.6 2 0 3.2 2 2.6 3.8-.9 2.6-5.5 5.4-5.5 5.4z" fill="#FFE066"></path></svg>
+      <span style="font-size: 19px; font-weight: 800; letter-spacing: -0.02em">Kingdom Connect</span>
+    </div>
+    <div style="display: flex; gap: 2px">
+      <button type="button" aria-label="Search" style="width: 44px; height: 44px; border: none; background: transparent; border-radius: 22px; display: flex; align-items: center; justify-content: center; color: #111418; cursor: pointer">
+        <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+      </button>
+      <button type="button" aria-label="Notifications, 1 new" style="width: 44px; height: 44px; border: none; background: transparent; border-radius: 22px; display: flex; align-items: center; justify-content: center; color: #111418; cursor: pointer; position: relative">
+        <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"></path><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"></path></svg>
+        <span aria-hidden="true" style="position: absolute; top: 10px; right: 11px; width: 8px; height: 8px; border-radius: 50%; background: #E11D48; border: 2px solid #FFFFFF"></span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Today: prayer, events, people -->
+  <div style="display: flex; gap: 14px; padding: 6px 16px 14px; overflow: hidden">
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 6px; width: 66px; flex-shrink: 0">
+      <div style="width: 64px; height: 64px; border-radius: 50%; position: relative; background: #EDE9FE; color: #5B21B6; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 19px">AR
+        <span aria-hidden="true" style="position: absolute; right: -1px; bottom: -1px; width: 22px; height: 22px; border-radius: 50%; background: {{accent}}; border: 2.5px solid #FFFFFF; display: flex; align-items: center; justify-content: center; color: #FFFFFF"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></span>
+      </div>
+      <span style="font-size: 12px; font-weight: 600; color: #3F4650; white-space: nowrap">Pray</span>
+    </div>
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 6px; width: 66px; flex-shrink: 0">
+      <div style="width: 64px; height: 64px; border-radius: 50%; border: 2.5px solid #5FE6DD; padding: 3px; box-sizing: border-box">
+        <div style="width: 100%; height: 100%; border-radius: 50%; background: #0B3B38; color: #FFFFFF; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1">
+          <span style="font-size: 9px; font-weight: 700; letter-spacing: 0.08em; color: #9FF5EE">SUN</span>
+          <span style="font-size: 18px; font-weight: 800; margin-top: 2px">22</span>
+        </div>
+      </div>
+      <span style="font-size: 12px; font-weight: 600; color: #3F4650; white-space: nowrap">7:00 PM</span>
+    </div>
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 6px; width: 66px; flex-shrink: 0">
+      <div style="width: 64px; height: 64px; border-radius: 50%; border: 2.5px solid #5FE6DD; padding: 3px; box-sizing: border-box">
+        <div style="width: 100%; height: 100%; border-radius: 50%; background: #E0F2FE; color: #075985; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 17px">GO</div>
+      </div>
+      <span style="font-size: 12px; font-weight: 600; color: #3F4650; white-space: nowrap">Grace</span>
+    </div>
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 6px; width: 66px; flex-shrink: 0">
+      <div style="width: 64px; height: 64px; border-radius: 50%; border: 2.5px solid #5FE6DD; padding: 3px; box-sizing: border-box">
+        <div style="width: 100%; height: 100%; border-radius: 50%; background: #FFE4E6; color: #9F1239; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 17px">DW</div>
+      </div>
+      <span style="font-size: 12px; font-weight: 600; color: #3F4650; white-space: nowrap">DeShawn</span>
+    </div>
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 6px; width: 66px; flex-shrink: 0">
+      <div style="width: 64px; height: 64px; border-radius: 50%; border: 2.5px solid #E5E7EB; padding: 3px; box-sizing: border-box">
+        <div style="width: 100%; height: 100%; border-radius: 50%; background: #FEF3C7; color: #92400E; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 17px">MT</div>
+      </div>
+      <span style="font-size: 12px; font-weight: 600; color: #6B7280; white-space: nowrap">Marcus</span>
+    </div>
+  </div>
+
+  <!-- Feed tabs -->
+  <div role="tablist" aria-label="Feeds" style="display: flex; gap: 22px; padding: 0 16px; border-bottom: 1px solid #EEF0F2">
+    <button type="button" role="tab" aria-selected="true" style="border: none; background: none; padding: 10px 0 12px; font-size: 15px; font-weight: 700; color: #111418; cursor: pointer; box-shadow: inset 0 -2.5px 0 {{accent}}">For you</button>
+    <button type="button" role="tab" aria-selected="false" style="border: none; background: none; padding: 10px 0 12px; font-size: 15px; font-weight: 600; color: #6B7280; cursor: pointer">Supporting</button>
+    <button type="button" role="tab" aria-selected="false" style="border: none; background: none; padding: 10px 0 12px; font-size: 15px; font-weight: 600; color: #6B7280; cursor: pointer">My church</button>
+    <button type="button" role="tab" aria-selected="false" style="border: none; background: none; padding: 10px 0 12px; font-size: 15px; font-weight: 600; color: #6B7280; cursor: pointer">Nearby</button>
+  </div>
+
+  <!-- Post: event -->
+  <article style="padding: 14px 16px 6px; border-bottom: 1px solid #EEF0F2">
+    <div style="display: flex; gap: 10px; align-items: center">
+      <div style="width: 42px; height: 42px; border-radius: 50%; background: #E0F2F1; color: #0F766E; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 15px; flex-shrink: 0">NL</div>
+      <div style="flex: 1; min-width: 0">
+        <div style="display: flex; align-items: center; gap: 4px">
+          <span style="font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">New Life Fellowship</span>
+          <svg width="15" height="15" viewBox="0 0 24 24" role="img" aria-label="Verified church" style="flex-shrink: 0"><path d="M12 2l2.4 1.8 3-.2.9 2.9 2.5 1.7-1 2.8 1 2.8-2.5 1.7-.9 2.9-3-.2L12 22l-2.4-1.8-3 .2-.9-2.9-2.5-1.7 1-2.8-1-2.8 2.5-1.7.9-2.9 3 .2z" fill="{{accent}}"></path><path d="m8.5 12 2.3 2.3 4.7-4.6" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+        </div>
+        <div style="display: flex; align-items: center; gap: 5px; font-size: 13px; color: #6B7280; margin-top: 1px">
+          <span>2h</span><span aria-hidden="true">·</span>
+          <span style="display: inline-flex; align-items: center; gap: 3px"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"></path></svg>Boosted</span>
+        </div>
+      </div>
+      <button type="button" aria-label="More options" style="width: 40px; height: 40px; border: none; background: transparent; border-radius: 20px; color: #6B7280; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0">
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.7" fill="currentColor"></circle><circle cx="12" cy="12" r="1.7" fill="currentColor"></circle><circle cx="19" cy="12" r="1.7" fill="currentColor"></circle></svg>
+      </button>
+    </div>
+    <p style="margin: 10px 0 12px; font-size: 15px; line-height: 1.5; color: #1F2328">Open Bible study on the Book of Acts — how the early church shared everything they had. Coffee and dessert provided. Bring a friend!</p>
+    <div style="border-radius: 18px; background: #0B3B38; color: #FFFFFF; padding: 18px 18px 16px">
+      <div style="font-size: 12px; font-weight: 700; letter-spacing: 0.08em; color: #9FF5EE">SUN, NOV 22 · 7:00 PM</div>
+      <div style="font-size: 23px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; margin-top: 6px">Evening Bible Study: Acts</div>
+      <div style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: #CFE9E6; margin-top: 6px">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.1 7-11.5A7 7 0 0 0 5 9.5C5 14.9 12 21 12 21z"></path><circle cx="12" cy="9.5" r="2.5"></circle></svg>
+        Fellowship Hall · 222 Renewal Blvd
+      </div>
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 16px; gap: 10px">
+        <div style="display: flex; align-items: center; gap: 8px">
+          <div style="display: flex">
+            <span style="width: 26px; height: 26px; border-radius: 50%; background: #E0F2FE; color: #075985; border: 2px solid #0B3B38; font-size: 10px; font-weight: 800; display: flex; align-items: center; justify-content: center">GO</span>
+            <span style="width: 26px; height: 26px; border-radius: 50%; background: #FFE4E6; color: #9F1239; border: 2px solid #0B3B38; font-size: 10px; font-weight: 800; display: flex; align-items: center; justify-content: center; margin-left: -8px">DW</span>
+            <span style="width: 26px; height: 26px; border-radius: 50%; background: #FEF3C7; color: #92400E; border: 2px solid #0B3B38; font-size: 10px; font-weight: 800; display: flex; align-items: center; justify-content: center; margin-left: -8px">MT</span>
+          </div>
+          <span style="font-size: 13px; color: #CFE9E6">12 going · 48 spots left</span>
+        </div>
+        <button type="button" style="height: 36px; padding: 0 16px; border: none; border-radius: 18px; background: #FFFFFF; color: #0B3B38; font-size: 14px; font-weight: 800; cursor: pointer">RSVP</button>
+      </div>
+    </div>
+    <div style="display: flex; align-items: center; gap: 4px; margin-top: 6px; color: #3F4650">
+      <button type="button" aria-label="Love, 12 loves" style="height: 40px; padding: 0 8px 0 0; border: none; background: none; display: flex; align-items: center; gap: 6px; color: #3F4650; font-size: 14px; font-weight: 600; cursor: pointer">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-8.8-8.6C2 8.4 4 5 7.4 5c2 0 3.5 1.1 4.6 2.6C13.1 6.1 14.6 5 16.6 5 20 5 22 8.4 20.8 11.4 19 15.6 12 20 12 20z"></path></svg>12
+      </button>
+      <button type="button" aria-label="Comments, 3" style="height: 40px; padding: 0 8px; border: none; background: none; display: flex; align-items: center; gap: 6px; color: #3F4650; font-size: 14px; font-weight: 600; cursor: pointer">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 11.5a8.5 8.5 0 0 1-12.4 7.6L3.5 20.5l1.4-4.4a8.5 8.5 0 1 1 15.6-4.6z"></path></svg>3
+      </button>
+      <button type="button" aria-label="Share" style="height: 40px; width: 40px; border: none; background: none; display: flex; align-items: center; justify-content: center; color: #3F4650; cursor: pointer">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3 10.5 13.5"></path><path d="M21 3 14.5 21l-4-7.5L3 9.5z"></path></svg>
+      </button>
+      <span style="flex: 1"></span>
+      <span style="font-size: 13px; font-weight: 700; color: #B5328A">240 TRUg given</span>
+    </div>
+  </article>
+
+  <!-- Post: need -->
+  <article style="padding: 14px 16px 6px; border-bottom: 1px solid #EEF0F2">
+    <div style="display: flex; gap: 10px; align-items: center">
+      <div style="width: 42px; height: 42px; border-radius: 50%; background: #FEF3C7; color: #92400E; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 15px; flex-shrink: 0">DW</div>
+      <div style="flex: 1; min-width: 0">
+        <div style="font-size: 15px; font-weight: 700">DeShawn W.</div>
+        <div style="font-size: 13px; color: #6B7280; margin-top: 1px">The River Church · 5h</div>
+      </div>
+      <span style="font-size: 12px; font-weight: 700; color: #9A3412; background: #FFEDD5; border-radius: 99px; padding: 4px 10px">Need</span>
+    </div>
+    <p style="margin: 10px 0 10px; font-size: 15px; line-height: 1.5; color: #1F2328">Anyone know a good plumber in the area? Trying to help a widow on my street whose pipes burst.</p>
+    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+      <span style="font-size: 13px; font-weight: 600; color: #3F4650; background: #F3F4F6; border-radius: 99px; padding: 6px 12px">Plumbing</span>
+      <span style="font-size: 13px; font-weight: 600; color: #3F4650; background: #F3F4F6; border-radius: 99px; padding: 6px 12px">Chicago, IL</span>
+    </div>
+    <div style="display: flex; align-items: center; gap: 4px; margin-top: 8px">
+      <button type="button" aria-label="Love, 4 loves" style="height: 40px; padding: 0 8px 0 0; border: none; background: none; display: flex; align-items: center; gap: 6px; color: #3F4650; font-size: 14px; font-weight: 600; cursor: pointer">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-8.8-8.6C2 8.4 4 5 7.4 5c2 0 3.5 1.1 4.6 2.6C13.1 6.1 14.6 5 16.6 5 20 5 22 8.4 20.8 11.4 19 15.6 12 20 12 20z"></path></svg>4
+      </button>
+      <button type="button" aria-label="Comments, 1" style="height: 40px; padding: 0 8px; border: none; background: none; display: flex; align-items: center; gap: 6px; color: #3F4650; font-size: 14px; font-weight: 600; cursor: pointer">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 11.5a8.5 8.5 0 0 1-12.4 7.6L3.5 20.5l1.4-4.4a8.5 8.5 0 1 1 15.6-4.6z"></path></svg>1
+      </button>
+      <span style="flex: 1"></span>
+      <button type="button" style="height: 36px; padding: 0 16px; border-radius: 18px; border: 1.5px solid {{accent}}; background: #FFFFFF; color: {{accent}}; font-size: 14px; font-weight: 700; cursor: pointer">I can help</button>
+    </div>
+  </article>
+
+  <!-- Post: project (continues below the fold) -->
+  <article style="padding: 14px 16px 6px">
+    <div style="display: flex; gap: 10px; align-items: center">
+      <div style="width: 42px; height: 42px; border-radius: 50%; background: #DCFCE7; color: #166534; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 15px; flex-shrink: 0">J&amp;L</div>
+      <div style="flex: 1; min-width: 0">
+        <div style="font-size: 15px; font-weight: 700">James &amp; Linda</div>
+        <div style="font-size: 13px; color: #6B7280; margin-top: 1px">Cornerstone Baptist · 1d</div>
+      </div>
+      <span style="font-size: 12px; font-weight: 700; color: #5B21B6; background: #EDE9FE; border-radius: 99px; padding: 4px 10px">Project</span>
+    </div>
+    <div style="font-size: 17px; font-weight: 800; letter-spacing: -0.01em; margin-top: 10px">Neighborhood Garden Expansion</div>
+    <p style="margin: 4px 0 0; font-size: 15px; line-height: 1.5; color: #1F2328">Help us expand the community garden to feed 3x more families.</p>
+  </article>
+
+  <!-- Bottom navigation -->
+  <nav aria-label="Main" style="position: absolute; left: 0; right: 0; bottom: 0; height: 84px; background: #FFFFFF; border-top: 1px solid #EEF0F2; display: flex; align-items: flex-start; justify-content: space-around; padding-top: 6px; box-sizing: border-box">
+    <button type="button" aria-current="page" style="width: 64px; height: 50px; border: none; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: {{accent}}; font-size: 11px; font-weight: 700; cursor: pointer">
+      <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.2 12 3l9 7.2V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" fill="currentColor"></path></svg>Home
+    </button>
+    <button type="button" style="width: 64px; height: 50px; border: none; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #6B7280; font-size: 11px; font-weight: 600; cursor: pointer">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m15.5 8.5-2 5-5 2 2-5z"></path></svg>Discover
+    </button>
+    <button type="button" aria-label="Create a post" style="width: 64px; height: 50px; border: none; background: none; display: flex; align-items: center; justify-content: center; cursor: pointer">
+      <span style="width: 46px; height: 46px; border-radius: 16px; background: {{accent}}; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></span>
+    </button>
+    <button type="button" aria-label="Connect, 1 unread" style="width: 64px; height: 50px; border: none; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #6B7280; font-size: 11px; font-weight: 600; cursor: pointer; position: relative">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 11.5a8.5 8.5 0 0 1-12.4 7.6L3.5 20.5l1.4-4.4a8.5 8.5 0 1 1 15.6-4.6z"></path></svg>Connect
+      <span aria-hidden="true" style="position: absolute; top: 4px; right: 16px; width: 8px; height: 8px; border-radius: 50%; background: #E11D48; border: 2px solid #FFFFFF"></span>
+    </button>
+    <button type="button" style="width: 64px; height: 50px; border: none; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #6B7280; font-size: 11px; font-weight: 600; cursor: pointer">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>Me
+    </button>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#0F766E","options":["#0F766E","#2563EB","#7C3AED","#111418"]},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { accent: this.props.accent ?? '#0F766E' };
+  }
+}
+</script>
+</body>
+</html>
