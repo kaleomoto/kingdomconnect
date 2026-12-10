@@ -1,0 +1,44 @@
+/* Kingdom Connect design tokens — from reference/redesign/Style.dc.html */
+:root {
+	--ink: #111418;
+	--body: #1f2328;
+	--slate: #3f4650;
+	--gray: #6b7280;
+	--mist: #f3f4f6;
+	--line: #eef0f2;
+	--border: #e5e7eb;
+	--paper: #ffffff;
+
+	--accent: #0f766e;
+	--accent-hover: #0b5d57;
+	--accent-soft: #e6f4f2;
+	--aqua: #5fe6dd;
+	--heart: #ffe066;
+	--alert: #e11d48;
+	--deep: #0b3b38;
+
+	/* money colors — only where money shows */
+	--trug: #b5328a;
+	--trut: #0e7490;
+	--truc: #b45309;
+
+	--font: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+	--nav-h: 84px;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--mist); }
+body {
+	font-family: var(--font);
+	font-size: 15px;
+	color: var(--ink);
+	-webkit-font-smoothing: antialiased;
+}
+a { color: var(--accent); }
+a:hover { color: var(--accent-hover); }
+button { font-family: inherit; cursor: pointer; }
+:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
+.sr-only {
+	position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+	overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
