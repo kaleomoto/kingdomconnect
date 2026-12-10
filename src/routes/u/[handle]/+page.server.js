@@ -1,11 +1,12 @@
 // A member's profile (Gherkin file 02), laid out after the prototype's ProfilePage
-import { error } from '@sveltejs/kit';
+import { error, fail } from '@sveltejs/kit';
 import { balancesFor } from '#lib/server/ledger.js';
 import { listFeed } from '#lib/server/posts.js';
 import { catalog, offersAndNeeds } from '#lib/server/match.js';
 import { profileByHandle } from '#lib/server/profiles.js';
 import { loveAction } from '#lib/server/love-action.js';
 import { replyRate } from '#lib/server/messages.js';
+import { block, blockCount, isBlocked, unblock } from '#lib/server/safety.js';
 
 const TABS = ['posts', 'offers', 'needs', 'testimonials'];
 const norm = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -29,10 +30,31 @@ export async function load({ params, locals, url }) {
 	}
 	return {
 		p, tab, wallet, saved: url.searchParams.has('saved'), replyRate: await replyRate(locals.db, p.id),
+		blocked: p.isOwn ? false : await isBlocked(locals.db, { meId: locals.user.id, type: 'person', id: p.id }),
+		blockCount: p.isOwn ? await blockCount(locals.db, locals.user.id) : null,
 		offers: lists.offers.map(row), needs: lists.needs.map(row),
 		posts: tab === 'posts' ? await listFeed(locals.db, { viewerId: locals.user.id, authorId: p.id }) : []
 	};
 }
 
-/** Loving a post here keeps you on the profile */
-export const actions = { love: loveAction };
+async function personFor(locals, handle) {
+	const p = await profileByHandle(locals.db, handle, locals.user.id);
+	if (!p) error(404, 'No one has that .tru name');
+	return p;
+}
+
+/** Loving a post here keeps you on the profile; blocking is one-directional (files 02, 23) */
+export const actions = {
+	love: loveAction,
+	block: async ({ locals, params }) => {
+		const p = await personFor(locals, params.handle);
+		if (p.isOwn) return fail(400, { error: 'You can’t block yourself' });
+		await block(locals.db, { meId: locals.user.id, type: 'person', id: p.id });
+		return { action: 'block' };
+	},
+	unblock: async ({ locals, params }) => {
+		const p = await personFor(locals, params.handle);
+		await unblock(locals.db, { meId: locals.user.id, type: 'person', id: p.id });
+		return { action: 'unblock' };
+	}
+};

@@ -36,6 +36,9 @@ export async function listFeed(db, { viewerId, limit = 50, authorId = null, post
 		 left join handles h on h.owner_type = 'person' and h.owner_id = p.author_id
 		 left join loves l on l.post_id = p.id
 		 where p.deleted_at is null and p.group_id is null and ($3::uuid is null or p.author_id = $3) and ($4::uuid is null or p.id = $4)
+		   -- the feed leaves out accounts I've blocked (files 02, 23)
+		   and ($3::uuid is not null or $4::uuid is not null or not exists (
+		     select 1 from blocks b where b.blocker_id = $1 and b.blocked_type = p.author_type and b.blocked_id = p.author_id))
 		 group by p.id, a.display_name, a.photo_version, h.handle
 		 order by p.created_at desc limit $2`,
 		[viewerId || null, limit, authorId, postId]

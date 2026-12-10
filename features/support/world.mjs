@@ -197,6 +197,17 @@ export class KingdomWorld extends World {
 		return this._page;
 	}
 
+	/** Another browser signed in as someone, e.g. with its own clock: { timezoneId: 'Asia/Tokyo' } */
+	async browserAs(who, options = {}) {
+		await this.page();
+		const ctx = await browser.newContext({ viewport: { width: 430, height: 900 }, baseURL: APP_URL, ...options });
+		(this._extraCtx ||= []).push(ctx);
+		await ctx.addCookies([{ name: 'kc_session', value: who.token, url: APP_URL }]);
+		const page = await ctx.newPage();
+		await routeProviders(page);
+		return page;
+	}
+
 	/** Open a path and wait until the page is interactive */
 	async open(path) {
 		const page = await this.page();
@@ -245,6 +256,7 @@ Before(function () {
 
 After(async function () {
 	await this._ctx?.close().catch(() => {});
+	for (const ctx of this._extraCtx ?? []) await ctx.close().catch(() => {});
 	if (this._chain) this._chain.p.destroy();
 	if (globalThis.__kingdomConnectTestDatabase === this._db) delete globalThis.__kingdomConnectTestDatabase;
 	await this._db?.close().catch(() => {});

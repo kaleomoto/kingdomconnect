@@ -101,6 +101,7 @@ export async function searchConnect(db, text, viewerId, limit = 12) {
 		 where h.owner_type in ('person', 'church', 'business')
 		   and coalesce(a.display_name, o.name) is not null
 		   and not (h.owner_type = 'person' and h.owner_id = $3)
+		   and not exists (select 1 from blocks b where b.blocker_id = $3 and b.blocked_type = h.owner_type and b.blocked_id = h.owner_id)
 		   and (h.handle like $1 or lower(coalesce(a.display_name, o.name)) like $1)
 		 order by (h.handle = $2) desc, (h.handle like $2 || '%') desc, coalesce(a.display_name, o.name)
 		 limit $4`,

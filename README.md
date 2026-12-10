@@ -65,6 +65,7 @@ src/lib/server/oauth.js       Sign in with Google and Apple: identity tokens, co
 src/lib/server/posts.js       Posts, the feed and loves
 src/lib/server/match.js       MatchConnect: offers and needs, scores, groups by place
 src/lib/server/messages.js    Connect: 1:1 and group chats, chatgroups, favorites, notices, reply rate
+src/lib/server/safety.js      Blocking, and reports of time or money fraud
 src/lib/match-data.js         The offer and need categories, from the prototype
 src/lib/server/checks.js      Nightly checks; a failure alerts admins and pauses TRUc withdrawals
 src/lib/server/chain/         The bridge to BNB Smart Chain: withdrawals and their fees, deposits, fingerprints
@@ -179,6 +180,21 @@ signer, so private keys never sit in the app's settings.
   red below.
 - Not built yet: churches' and businesses' admins reading and answering their accounts' chats, and
   blocking (file 23).
+
+## Blocking and reporting fraud
+
+- A profile's **⋯ More options** menu offers "🚫 Block" (then "Confirm Block"; once blocked, "🚫 Blocked —
+  Tap to Unblock") and "🚩 Report time or money fraud". On your own profile it shows "🚫 Blocked
+  accounts" with how many, which opens `/account/blocked` to see and undo them.
+- Blocking is one-directional and only about what you see: the blocked account's posts leave your
+  feed, and they leave your matches and Connect search. Nothing changes for them, and they aren't
+  told. People, churches and businesses can all be blocked (church and business pages, with their
+  own menus, come with files 09 and 10).
+- A fraud report picks one of five reasons and needs details. It goes to the review team (the admin
+  side comes with files 20 and 25), and each member can have one open report about a person at a
+  time. Reports are never word-filtered, as they may need to quote what was said.
+- Not built yet from file 23: keeping blocked people out of group chats and chatgroups, and showing
+  their tags as plain text.
 
 ## Sign in with Google and Apple
 

@@ -3,6 +3,7 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import ReplyRate from '#lib/components/ReplyRate.svelte';
 	import PostCard from '#lib/components/PostCard.svelte';
+	import { enhance } from '$app/forms';
 	import { formatEntry } from '#lib/units.js';
 	import { countryName, regionName } from '#lib/places.js';
 	let { data, form } = $props();
@@ -13,6 +14,10 @@
 	let allChurches = $state(false);
 	const churches = $derived(allChurches ? p.churches : p.churches.slice(0, 2));
 	let sendOpen = $state(false);
+	let menuOpen = $state(false);
+	let confirmBlock = $state(false);
+	// The menu closes after blocking or unblocking, and the status line says what happened
+	const closeAfter = () => async ({ update }) => { await update({ reset: false }); menuOpen = false; confirmBlock = false; };
 	const TABS = [
 		{ id: 'posts', label: 'Posts', icon: 'grid' },
 		{ id: 'offers', label: 'Offers', icon: 'offer' },
@@ -26,6 +31,9 @@
 <svelte:head><title>{p.name} (@{p.handle}.tru) · Kingdom Connect</title></svelte:head>
 
 {#if data.saved && p.isOwn}<p class="saved" role="status">✓ Profile saved</p>{/if}
+{#if form?.action === 'block'}<p class="saved blocked" role="status">🚫 Blocked {p.name}</p>{/if}
+{#if form?.action === 'unblock'}<p class="saved" role="status">Unblocked {p.name}</p>{/if}
+{#if form?.error}<p class="error" role="alert">⚠ {form.error}</p>{/if}
 
 <div class="profile" data-profile>
 	<div class="head">
@@ -40,7 +48,36 @@
 		</div>
 	</div>
 
-	<h1 class="name">{p.name}</h1>
+	<div class="namerow">
+		<h1 class="name">{p.name}</h1>
+		<!-- More options (file 02): blocking and reporting on others' profiles, your blocked accounts on your own -->
+		<div class="opts">
+			<button class="optbtn" aria-label="More options" aria-haspopup="menu" aria-expanded={menuOpen} onclick={() => { menuOpen = !menuOpen; confirmBlock = false; }}><Icon name="dots" size={20} sw={2.6} /></button>
+			{#if menuOpen}
+				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+				<div class="scrim" aria-hidden="true" onclick={() => (menuOpen = false)}></div>
+				<div class="menu" role="menu" aria-label="More options">
+					{#if p.isOwn}
+						<a role="menuitem" class="mi" href="/account/blocked" data-blocked-count={data.blockCount}>🚫 Blocked accounts <span class="count">{data.blockCount}</span></a>
+					{:else}
+						<div class="mi-block">
+							{#if data.blocked}
+								<form method="POST" action="?/unblock" use:enhance={closeAfter}><button role="menuitem" class="chip on">🚫 Blocked — Tap to Unblock</button></form>
+							{:else if confirmBlock}
+								<form method="POST" action="?/block" class="row2" use:enhance={closeAfter}>
+									<button role="menuitem" class="chip danger">Confirm Block</button>
+									<button type="button" class="chip" onclick={() => (confirmBlock = false)}>Cancel</button>
+								</form>
+							{:else}
+								<button role="menuitem" class="chip" onclick={() => (confirmBlock = true)}>🚫 Block</button>
+							{/if}
+						</div>
+						<a role="menuitem" class="mi" href={`/u/${p.handle}/report`}>🚩 Report time or money fraud</a>
+					{/if}
+				</div>
+			{/if}
+		</div>
+	</div>
 	<p class="handle">@{p.handle}.tru</p>
 
 	{#if p.churches.length || place}
@@ -144,6 +181,22 @@
 	.counts a:hover { background: var(--bg); }
 	.counts strong { display: block; font-size: 1.15rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 	.counts span { font-size: 0.75rem; font-weight: 600; color: var(--text-soft); }
+	.namerow { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+	.opts { position: relative; margin-top: 6px; flex-shrink: 0; }
+	.optbtn { width: 40px; height: 40px; border: none; border-radius: 20px; background: transparent; color: var(--text-md); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+	.optbtn[aria-expanded='true'], .optbtn:hover { background: #f3f4f6; }
+	.scrim { position: fixed; inset: 0; z-index: 40; }
+	.menu { position: absolute; right: -8px; top: 44px; z-index: 41; background: #fff; border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 12px 32px rgba(17, 20, 24, 0.14); padding: 6px; min-width: 236px; }
+	.menu form { margin: 0; }
+	.mi { display: flex; align-items: center; gap: 6px; width: 100%; padding: 10px 12px; border-radius: 10px; color: var(--text); font: 700 0.88rem var(--font); text-decoration: none; }
+	.mi:hover { background: #f3f4f6; }
+	.mi .count { margin-left: auto; color: var(--text-soft); font-weight: 700; }
+	.mi-block { padding: 6px 6px 8px; }
+	.row2 { display: flex; gap: 6px; }
+	.chip { padding: 8px 16px; border: 1px solid var(--border); border-radius: 99px; background: #fff; color: var(--text-soft); font: 800 0.75rem var(--font); cursor: pointer; }
+	.chip.danger { border: none; background: var(--red); color: #fff; font-weight: 900; }
+	.chip.on { border-color: color-mix(in srgb, var(--red) 35%, transparent); background: rgba(239, 68, 68, 0.12); color: var(--red); font-weight: 900; }
+	.saved.blocked { color: var(--red); }
 	.name { font-size: 1.15rem; font-weight: 800; letter-spacing: -0.01em; margin: 12px 0 0; line-height: 1.25; }
 	.handle { margin: 1px 0 0; font-size: 0.82rem; font-weight: 500; color: var(--text-soft); }
 	.where { margin: 6px 0 0; font-size: 0.82rem; color: var(--text-md); }

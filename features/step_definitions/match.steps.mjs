@@ -3,6 +3,7 @@ import { Given, When, Then } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import { catalog, categoryIndex, matchPage, pairScore, setItems, setLocation, setOrgLocation, setGroupAllowed, addCustomItem } from '../../src/lib/server/match.js';
 import { APP_URL } from '../support/world.mjs';
+import { block } from '../../src/lib/server/safety.js';
 
 const place = (text) => { const [city, region, country] = text.split(',').map((s) => s.trim()); return { city, region, country }; };
 const quoted = (text) => [...text.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
@@ -247,7 +248,11 @@ Then(/^"([^"]+)" is shown in its own group at the top, tagged "YOURS"$/, async f
 	assert.match(await card.innerText(), /YOURS/);
 });
 
-Given('I blocked Marcus', function () { return 'pending'; }); // blocking comes with file 23
+// Shared by files 03, 04, 06 and 23: blocking is one-directional and only about what I see
+Given('I blocked Marcus', async function () {
+	this.blockedOne = await this.person('Marcus');
+	await block(await this.db(), { meId: me(this), type: 'person', id: this.blockedOne.id });
+});
 When(/^I tap "CONNECT" on (\w+)'s match card$/, async function (who) {
 	await setItems(await this.db(), { actorId: me(this), kind: 'need', items: ['accounting'] });
 	const p = await person(this, who, 'Honolulu, HI, US', { offers: ['accounting'] });
@@ -257,7 +262,20 @@ When(/^I tap "CONNECT" on (\w+)'s match card$/, async function (who) {
 	await page.waitForURL(/\/connect\/[0-9a-f-]{36}$/);
 	await page.waitForSelector('html[data-ready]');
 });
-Then('Marcus never appears in my matches', function () { return 'pending'; });
+Then('Marcus never appears in my matches', async function () {
+	// Marcus would be a strong match: same city, offering what I need. Priya is the same, and isn't blocked.
+	await setItems(this._db, { actorId: me(this), kind: 'need', items: ['accounting'] });
+	await person(this, 'Marcus', 'Honolulu, HI, US', { offers: ['accounting'] });
+	await person(this, 'Priya', 'Honolulu, HI, US', { offers: ['accounting'] });
+	const { groups } = await matchPage(this._db, me(this));
+	const names = groups.flatMap((g) => g.members.map((m) => m.name));
+	assert.ok(names.includes('Priya S.'), 'Priya shows');
+	assert.ok(!names.includes('Marcus T.'), 'Marcus never shows');
+	const page = await matchPageInBrowser(this);
+	this.acted = true;
+	await page.locator('[data-match="Priya S."]').first().waitFor();
+	assert.equal(await page.locator('[data-match="Marcus T."]').count(), 0);
+});
 Then(/^my Connect chat with (\w+) opens$/, async function (who) {
 	const p = await this.person(who);
 	assert.equal((await this._page.locator('.name').first().innerText()).trim(), p.name);

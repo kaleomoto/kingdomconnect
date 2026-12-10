@@ -3,6 +3,8 @@
 import { Given, When, Then } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import { APP_URL } from '../support/world.mjs';
+import { block, blockCount, isBlocked, REPORT_SENT } from '../../src/lib/server/safety.js';
+import { openDirect, sendMessage } from '../../src/lib/server/messages.js';
 import { createPost, lovePost } from '../../src/lib/server/posts.js';
 import { payDailyGrants } from '../../src/lib/server/money.js';
 import { setItems, setLocation } from '../../src/lib/server/match.js';
@@ -250,11 +252,38 @@ When(/^my profile says I live in ([^,]+), (\w\w)$/, async function (city, region
 });
 Then('other people see my message times in Hawaii time', async function () {
 	const p = await profileByHandle(this._db, this.me.handle, null);
-	assert.equal(p.zone, 'Pacific/Honolulu'); // the zone others will see, worked out from my profile
-	return 'pending'; // message times show once messaging (file 07) is built
+	assert.equal(p.zone, 'Pacific/Honolulu'); // the zone others see, worked out from my profile
+	// Marcus, in Los Angeles, reads a message I sent at 10:00 AM my time: mine first, then his
+	const marcus = await this.person('Marcus');
+	await setLocation(this._db, marcus.id, { city: 'Los Angeles', region: 'CA', country: 'US' });
+	this.chatId = await openDirect(this._db, { meId: this.me.id, type: 'person', id: marcus.id });
+	const id = await sendMessage(this._db, { chatId: this.chatId, senderId: this.me.id, body: 'Aloha from home' });
+	await this._db.query(
+		`update messages set sent_at = (date_trunc('day', now() at time zone 'Pacific/Honolulu') + interval '10 hours') at time zone 'Pacific/Honolulu' where id = $1`, [id]);
+	const page = await this.browserAs(marcus);
+	await page.goto(`/connect/${this.chatId}`);
+	await page.waitForSelector('html[data-ready]');
+	const time = page.locator('.msg').filter({ hasText: 'Aloha from home' }).locator('[data-message-time]');
+	assert.equal((await time.innerText()).trim(), '10:00 AM > 12:00 PM');
+	this.marcus = marcus;
 });
-Then("travelling with my phone doesn't change what they see", function () {
-	return 'pending';
+Then("travelling with my phone doesn't change what they see", async function () {
+	// I write from a phone set to Tokyo time; Marcus still sees my side of the clock in Hawaii time
+	const mine = await this.browserAs(this.me, { timezoneId: 'Asia/Tokyo' });
+	await mine.goto(`/connect/${this.chatId}`);
+	await mine.waitForSelector('html[data-ready]');
+	assert.equal(await mine.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone), 'Asia/Tokyo');
+	await mine.getByLabel('Message', { exact: true }).fill('Landed in Tokyo!');
+	await mine.getByLabel('Message', { exact: true }).press('Enter');
+	await mine.locator('.msg.mine').filter({ hasText: 'Landed in Tokyo!' }).waitFor();
+	const page = await this.browserAs(this.marcus);
+	await page.goto(`/connect/${this.chatId}`);
+	await page.waitForSelector('html[data-ready]');
+	const shown = (await page.locator('.msg').filter({ hasText: 'Landed in Tokyo!' }).locator('[data-message-time]').innerText()).trim();
+	const sentAt = (await this._db.query(`select sent_at from messages where body = 'Landed in Tokyo!'`)).rows[0].sent_at;
+	const clock = (tz) => new Date(sentAt).toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' });
+	assert.equal(shown, `${clock('Pacific/Honolulu')} > ${clock('America/Los_Angeles')}`);
+	assert.notEqual(clock('Pacific/Honolulu'), clock('Asia/Tokyo'));
 });
 
 // ── Sending a love makes you a supporter ──
@@ -409,11 +438,77 @@ Then("I can't pin another one", async function () {
 	await assert.rejects(pinAt(this._db, { accountId: this.me.id, list: 'supporting', type: 'person', id: this.extra.id, slot: 1 }), (e) => e.code === 'full');
 });
 
-// ── The more-options menu: blocking and reporting are built with file 09 ──
-When(/^I open the "More options" menu on (?:\w+'s|my own) profile$/, function () { return 'pending'; });
-Then(/^I can block him$/, function () { return 'pending'; });
-Then('I can choose "🚩 Report time or money fraud"', function () { return 'pending'; });
-Then('I see "🚫 Blocked accounts" with how many I\'ve blocked', function () { return 'pending'; });
+// File 03: blocked accounts' posts stay out of my feed (the feed's Offers and Needs tabs come with file 03)
+Then("none of Marcus's posts appear in any feed tab", async function () {
+	const priya = await this.person('Priya');
+	for (const [type, content] of [['post', 'Marcus here: worship night Friday'], ['offer', 'Marcus offers free guitar lessons'], ['need', 'Marcus needs a ride to church']]) {
+		await createPost(this._db, { actorId: this.blockedOne.id, type, content });
+	}
+	await createPost(this._db, { actorId: priya.id, content: 'Priya here: potluck after service' });
+	const page = await openAs(this, '/feed');
+	this.acted = true;
+	await page.getByText('Priya here: potluck after service').waitFor();
+	assert.equal(await page.getByText(/^Marcus (here|offers|needs)/).count(), 0);
+	assert.equal(await page.locator(`article.post a[href="/u/${this.blockedOne.handle}"]`).count(), 0);
+});
+
+// ── The more-options menu: blocking (file 23) and reporting fraud (file 20) ──
+async function moreOptions(page) {
+	await page.getByRole('button', { name: 'More options' }).click();
+	const menu = page.getByRole('menu', { name: 'More options' });
+	await menu.waitFor();
+	return menu;
+}
+When(/^I open the "More options" menu on (\w+)'s profile$/, async function (name) {
+	this.them = await this.person(name);
+	const page = await openAs(this, `/u/${this.them.handle}`);
+	this.acted = true;
+	this.menu = await moreOptions(page);
+});
+When('I open the "More options" menu on my own profile', async function () {
+	// Two accounts blocked beforehand, so the count means something
+	for (const n of ['Marcus', 'Priya']) {
+		const p = await this.person(n);
+		await block(await this.db(), { meId: this.me.id, type: 'person', id: p.id });
+	}
+	const page = await openAs(this, `/u/${this.me.handle}`);
+	this.acted = true;
+	this.menu = await moreOptions(page);
+});
+Then(/^I can block (?:him|her|them)$/, async function () {
+	const page = this._page;
+	await this.menu.getByRole('menuitem', { name: '🚫 Block' }).click();
+	await this.menu.getByRole('menuitem', { name: 'Confirm Block' }).click();
+	await page.getByRole('status').filter({ hasText: `Blocked ${this.them.name}` }).waitFor();
+	assert.equal(await isBlocked(this._db, { meId: this.me.id, type: 'person', id: this.them.id }), true);
+	// …and undo it from the same menu
+	this.menu = await moreOptions(page);
+	await this.menu.getByRole('menuitem', { name: '🚫 Blocked — Tap to Unblock' }).click();
+	await page.getByRole('status').filter({ hasText: `Unblocked ${this.them.name}` }).waitFor();
+	assert.equal(await isBlocked(this._db, { meId: this.me.id, type: 'person', id: this.them.id }), false);
+	this.menu = await moreOptions(page);
+});
+Then('I can choose "🚩 Report time or money fraud"', async function () {
+	const page = this._page;
+	await this.menu.getByRole('menuitem', { name: '🚩 Report time or money fraud' }).click();
+	await page.waitForURL(new RegExp(`/u/${this.them.handle}/report$`));
+	await page.waitForSelector('html[data-ready]');
+	await page.getByText(`This goes to the Kingdom Connect review team, not to ${this.them.name}.`).waitFor();
+	await page.getByLabel('🤝 Fake or friendly witnessing').check();
+	await page.getByLabel(/^Details/).fill('He signed off on 8 hours for a friend who was at the beach all day.');
+	await page.getByRole('button', { name: '🚩 Send report' }).click();
+	await page.getByRole('status').filter({ hasText: REPORT_SENT }).waitFor();
+	const { rows } = await this._db.query(`select reason, status from fraud_reports where reporter_id = $1 and subject_id = $2`, [this.me.id, this.them.id]);
+	assert.deepEqual(rows, [{ reason: 'witness', status: 'open' }]);
+});
+Then('I see "🚫 Blocked accounts" with how many I\'ve blocked', async function () {
+	const item = this.menu.getByRole('menuitem', { name: /🚫 Blocked accounts/ });
+	assert.equal((await item.locator('.count').innerText()).trim(), String(await blockCount(this._db, this.me.id)));
+	assert.equal((await item.locator('.count').innerText()).trim(), '2');
+	await item.click();
+	await this._page.waitForURL(/\/account\/blocked$/);
+	await this._page.locator('[data-blocked="Marcus T."]').waitFor();
+});
 
 // ── File 01: setting up a profile after joining ──
 Given(/^I joined as "([^"]+)" with username "([^"]+)"$/, async function (name, handle) {

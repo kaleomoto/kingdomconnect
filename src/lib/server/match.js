@@ -183,7 +183,9 @@ export async function matchPage(db, viewerId) {
 	const peopleCards = people.map((p) => card(p, 'person'));
 	const orgCards = orgs.map((o) => card(o, o.kind));
 	// Pages join matching once they list offers or needs; ones you help run always show at the top
-	const pool = [...peopleCards.filter((p) => p.offers.length + p.needs.length > 0), ...orgCards.filter((o) => o.offers.length + o.needs.length > 0)];
+	// Accounts I've blocked never show in my matches (files 06, 23)
+	const blocked = new Set((await db.query(`select blocked_type, blocked_id from blocks where blocker_id = $1`, [viewerId])).rows.map((r) => `${r.blocked_type}:${r.blocked_id}`));
+	const pool = [...peopleCards.filter((p) => p.offers.length + p.needs.length > 0), ...orgCards.filter((o) => o.offers.length + o.needs.length > 0)].filter((c) => !blocked.has(`${c.kind}:${c.id}`));
 	const byScore = (a, b) => b.score - a.score || a.name.localeCompare(b.name);
 	const allows = (c, key) => c.kind !== 'person' || c.allow[`allow_${key}`];
 	const strip = ({ allow, ...c }) => c;
