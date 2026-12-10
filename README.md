@@ -222,6 +222,13 @@ docs) or a fixed `BNB_USD_PRICE` on the testnet. Then issue the genesis TRUc fro
    right away and deposit notices trigger their own rescan, so daily is fine to start. Once TRUc
    goes live, run the chain job more often: change its schedule to `*/5 * * * *` on the Pro plan,
    or call `/api/cron/chain` from another scheduler.
+4. Keep previews off the live database: set `DATABASE_URL` for Production only, and `PGLITE_DIR=memory`
+   for Preview. Each preview then runs on its own temporary database that starts empty (and empties
+   again when Vercel restarts the function), so testing never touches real members' data.
+5. Pushes to `sveltekit-foundation` build previews. The live site is updated on purpose: deploy a
+   chosen commit to Production (from the Vercel dashboard, or `create_deployment` with
+   `target: production`). Vercel then also points the branch's preview address at that production
+   deployment until the next push, so move that address back to the newest preview after a release.
 
 ## What's built, and what's next
 
