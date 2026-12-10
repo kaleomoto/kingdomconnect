@@ -77,6 +77,12 @@ Feature: MatchConnect — matching what people offer with what others need
         | Allow connections across your country           | my country               |
         | Allow connections across Kingdom Connect        | App Wide                 |
 
+    Scenario: Turning a group off hides me from it too
+      Given Marcus lives in Honolulu, HI, US and offers "tax prep", which I need
+      When I turn off "Allow connections within your city"
+      Then I see "Matching turned off for this group" for City: Honolulu
+      And I'm not in Marcus's City: Honolulu group
+
     Scenario: A city match needs the same city, state and country
       Given a member lives in "Springfield, IL, US"
       And another lives in "Springfield, MO, US"

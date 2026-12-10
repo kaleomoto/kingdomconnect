@@ -6,6 +6,7 @@
 	$effect(() => { document.documentElement.dataset.ready = '1'; });
 	const nav = [
 		{ href: '/feed', label: 'Home' },
+		{ href: '/match', label: 'Match' },
 		{ href: '/wallet', label: 'Wallet' }
 	];
 </script>

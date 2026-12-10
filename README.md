@@ -33,7 +33,7 @@ The browser checks need Chromium for Playwright (`npx playwright install chromiu
 
 ### How the Gherkin spec runs
 
-`features/` is a copy of the spec. Cucumber runs every scenario, 1,485 once outlines are expanded:
+`features/` is a copy of the spec. Cucumber runs every scenario, 1,486 once outlines are expanded:
 
 - **Passes**: every step ran against the app and held.
 - **Pending**: a step reached a feature the app doesn't have yet, such as groups or the Supporting list.
@@ -62,6 +62,8 @@ src/lib/server/money.js       Sending, daily grants, church and business withdra
 src/lib/server/accounts.js    Sign-up, sign-in, sessions, .tru names, churches, businesses and roles
 src/lib/server/oauth.js       Sign in with Google and Apple: identity tokens, connecting, joining
 src/lib/server/posts.js       Posts, the feed and loves
+src/lib/server/match.js       MatchConnect: offers and needs, scores, groups by place
+src/lib/match-data.js         The offer and need categories, from the prototype
 src/lib/server/checks.js      Nightly checks; a failure alerts admins and pauses TRUc withdrawals
 src/lib/server/chain/         The bridge to BNB Smart Chain: withdrawals and their fees, deposits, fingerprints
 src/env.js                    The server's settings (SvelteKit 3 reads them from here)
@@ -204,7 +206,8 @@ docs) or a fixed `BNB_USD_PRICE` on the testnet. Then issue the genesis TRUc fro
 ## What's built, and what's next
 
 Built: accounts, sessions and .tru names shared by people, churches and businesses; signing in with
-a password, Google or Apple; church and
+a password, Google or Apple; MatchConnect (offers and needs, match scores, city, state, country and
+app-wide groups); church and
 business roles (admin, moderator, treasurer), with treasurers able to withdraw and send; the feed with
 posts and loves; the wallet with sending, history, daily grants, TRUc withdrawals and deposits; the
 ledger, its nightly checks and its fingerprints on chain; the scheduled jobs.

@@ -10,7 +10,7 @@ import { payDailyGrants } from '#lib/server/money.js';
 const migrations = Object.entries(import.meta.glob('/db/migrations/*.sql', { query: '?raw', import: 'default', eager: true }))
 	.map(([file, sql]) => ({ name: file.split('/').pop(), sql: /** @type {string} */ (sql) }));
 
-const MEMBERS_ONLY = ['/feed', '/wallet', '/u/', '/account'];
+const MEMBERS_ONLY = ['/feed', '/match', '/wallet', '/u/', '/account'];
 
 /** @type {import('@sveltejs/kit').Handle} */
 export async function handle({ event, resolve }) {
