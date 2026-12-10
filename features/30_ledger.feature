@@ -30,7 +30,7 @@ Feature: The money ledger (not in the prototype yet)
 
       Examples:
         | wallet             | purpose                                                              |
-        | Jubilee Supply     | starts with 7,000,000 TRUc, collects ad charges and pays viewer rewards |
+        | Jubilee Supply     | starts with 7,000,000 TRUc, collects ad charges and withdrawal network fees, and pays viewer rewards |
         | Storefront Escrow  | holds token payments until the buyer accepts delivery                |
         | Ad Budget Escrow   | holds the unspent part of each boost's budget                        |
         | Mint               | is where newly issued tokens come from, up to each token's cap       |

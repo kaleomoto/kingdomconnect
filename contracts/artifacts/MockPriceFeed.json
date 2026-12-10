@@ -1,0 +1,95 @@
+{
+  "contractName": "MockPriceFeed",
+  "compiler": "0.8.30+commit.73712a01.Emscripten.clang",
+  "abi": [
+    {
+      "inputs": [
+        {
+          "internalType": "uint8",
+          "name": "decimals_",
+          "type": "uint8"
+        },
+        {
+          "internalType": "int256",
+          "name": "answer_",
+          "type": "int256"
+        }
+      ],
+      "stateMutability": "nonpayable",
+      "type": "constructor"
+    },
+    {
+      "inputs": [],
+      "name": "decimals",
+      "outputs": [
+        {
+          "internalType": "uint8",
+          "name": "",
+          "type": "uint8"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "latestRoundData",
+      "outputs": [
+        {
+          "internalType": "uint80",
+          "name": "",
+          "type": "uint80"
+        },
+        {
+          "internalType": "int256",
+          "name": "",
+          "type": "int256"
+        },
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint80",
+          "name": "",
+          "type": "uint80"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "int256",
+          "name": "answer_",
+          "type": "int256"
+        }
+      ],
+      "name": "setAnswer",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "updatedAt_",
+          "type": "uint256"
+        }
+      ],
+      "name": "setUpdatedAt",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    }
+  ],
+  "bytecode": "0x60a060405234801561001057600080fd5b506040516102d73803806102d783398101604081905261002f9161008e565b60ff821660805261003f81610046565b50506100fc565b600081815542600155600280546001600160501b031691610066836100c2565b91906101000a8154816001600160501b0302191690836001600160501b031602179055505050565b600080604083850312156100a157600080fd5b825160ff811681146100b257600080fd5b6020939093015192949293505050565b60006001600160501b0382166002600160501b031981016100f357634e487b7160e01b600052601160045260246000fd5b60010192915050565b6080516101c16101166000396000606b01526101c16000f3fe608060405234801561001057600080fd5b506004361061004c5760003560e01c80631ecc7d8814610051578063313ce5671461006657806399213cd8146100a4578063feaf968c146100b7575b600080fd5b61006461005f366004610139565b600155565b005b61008d7f000000000000000000000000000000000000000000000000000000000000000081565b60405160ff90911681526020015b60405180910390f35b6100646100b2366004610139565b6100f1565b600254600054600154604080516001600160501b03909416808552602085019390935283018190526060830152608082015260a00161009b565b600081815542600155600280546001600160501b03169161011183610152565b91906101000a8154816001600160501b0302191690836001600160501b031602179055505050565b60006020828403121561014b57600080fd5b5035919050565b60006001600160501b0382166001600160501b03810361018257634e487b7160e01b600052601160045260246000fd5b6001019291505056fea2646970667358221220036e41ebacd3337f977d5e582121df3d324ac166d27be00c59b4869b7edbf20164736f6c634300081e0033"
+}

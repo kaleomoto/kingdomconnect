@@ -1,5 +1,5 @@
 import { json } from '@sveltejs/kit';
-import { env } from '$env/dynamic/private';
+import { env } from '#lib/server/env.js';
 import { requireCron } from '#lib/server/cron.js';
 import { chainConfig, anchorLedger, rescanDeposits, processPendingWithdrawals } from '#lib/server/chain/bridge.js';
 /** Every few minutes: post the ledger fingerprint if it's due, catch missed deposits, retry pending withdrawals */

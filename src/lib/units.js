@@ -86,6 +86,13 @@ export function formatLarge(token, amount) {
 	return `${groupDigits(whole)}${f ? '.' + f : ''} ${name}`;
 }
 
+/** An exact TRUc amount from TRUcys, with as many of the 12 decimals as it needs: 24000000000n → "0.024 TRUc" */
+export function formatTruc(trucys) {
+	const a = BigInt(trucys), neg = a < 0n, v = neg ? -a : a;
+	const frac = (v % TRUCYS_PER_TRUC).toString().padStart(12, '0').replace(/0+$/, '');
+	return `${neg ? '−' : ''}${groupDigits(v / TRUCYS_PER_TRUC)}${frac ? '.' + frac : ''} TRUc`;
+}
+
 /** .tru names: lowercase letters, digits and _ ; 3–20 characters */
 export const slugifyHandle = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 20);
 export const handleIsWellFormed = (h) => /^[a-z0-9_]{3,20}$/.test(h);

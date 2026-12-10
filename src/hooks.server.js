@@ -1,7 +1,7 @@
 // Runs on every request: starts the services once, reads the session cookie, pays any daily grant owed,
 // keeps signed-out visitors out of members' pages, and adds security headers.
 import { redirect } from '@sveltejs/kit';
-import { env } from '$env/dynamic/private';
+import { env } from '#lib/server/env.js';
 import { getApp } from '#lib/server/app.js';
 import { sessionAccount } from '#lib/server/accounts.js';
 import { payDailyGrants } from '#lib/server/money.js';

@@ -7,8 +7,9 @@ Feature: TRUcoin on BNB Smart Chain (not in the prototype yet)
   Day-to-day balances live in the app's ledger (file 30), which is fast and costs nothing per
   transaction. BNB Smart Chain carries two things: the ledger's fingerprints (file 21) and TRUc
   itself, as an open BEP-20 token anyone can hold. TRUg and TRUt stay inside the app for now.
-  Open decisions: whether TRUt also becomes an open token, who pays BNB network fees on
-  withdrawals, and the size of a withdrawal that needs an admin's review.
+  Members pay the BNB network fee on their withdrawals, out of the TRUc they withdraw.
+  Open decisions: whether TRUt also becomes an open token, and the size of a withdrawal that needs
+  an admin's review.
 
   Background:
     Given I am signed in as "Kaleo Test" with username "kaleotest"
@@ -69,10 +70,12 @@ Feature: TRUcoin on BNB Smart Chain (not in the prototype yet)
     Scenario: Withdrawing
       Given my ID is verified and trading is open in my state
       And I have 5 TRUc
-      When I withdraw 2 TRUc to my BNB Smart Chain address
-      Then I see the network fee before I confirm
-      And the ledger moves 2 TRUc from my TRUc wallet to the Bridge wallet
-      And the server sends 2 TRUc to my address
+      When I start a withdrawal of 2 TRUc to my BNB Smart Chain address
+      Then I see the network fee in TRUc and how much TRUc will arrive, before I confirm
+      When I confirm the withdrawal
+      Then 2 TRUc leave my TRUc wallet
+      And the ledger puts the network fee into the Jubilee Supply and the rest into the Bridge wallet
+      And the server sends the rest to my address
       And the withdrawal shows "Pending", then "Sent" with a link to the BNB transaction
 
     Scenario: The address is checked first
@@ -83,14 +86,67 @@ Feature: TRUcoin on BNB Smart Chain (not in the prototype yet)
       When I try to withdraw part of a TRUcys
       Then the server refuses it
 
-    Scenario: A send that fails comes back
+    Scenario: A send that fails comes back, fee and all
       Given my withdrawal couldn't be sent on BNB Smart Chain
-      Then a new ledger transaction returns the TRUc to my TRUc wallet
+      Then a new ledger transaction returns all of the TRUc to my TRUc wallet, including the network fee
       And I'm told the withdrawal failed
 
     Scenario: Large withdrawals wait for review
       When I withdraw more than the review limit
       Then the withdrawal waits until an admin approves it
+
+  Rule: Members pay the network fee out of the TRUc they withdraw
+    Kingdom Connect's own BNB wallet pays the network fee on BNB Smart Chain. The member pays it
+    back in TRUc, taken from the amount they withdraw, and that TRUc goes to the Jubilee Supply.
+    The fee is the network's current cost of the transfer in BNB, turned into TRUc at the current
+    BNB and TRUc prices, and rounded up to a whole TRUcys.
+
+    Scenario: Working out the fee
+      Given sending TRUc on BNB Smart Chain costs 0.00002 BNB right now
+      And BNB is worth $600 and TRUc is worth $0.50
+      When I start a withdrawal of 2 TRUc
+      Then the network fee is 0.024 TRUc
+      And 1.976 TRUc will arrive
+
+    Scenario: The fee I'm shown is the fee I pay
+      Given I was shown a network fee less than 2 minutes ago
+      When the network gets busier before I confirm
+      Then I pay the fee I was shown
+
+    Scenario: A fee quote lasts 2 minutes
+      Given I was shown a network fee more than 2 minutes ago
+      When I confirm the withdrawal
+      Then nothing is withdrawn yet
+      And I'm shown the current fee and asked to confirm again
+
+    Scenario: A quote is used once
+      Given I confirmed a withdrawal
+      When the same confirmation reaches the server again
+      Then only one withdrawal is made
+
+    Scenario: A withdrawal must cover its fee
+      When I try to withdraw less TRUc than the network fee
+      Then I'm told the amount doesn't cover the network fee
+
+    Scenario: The BNB price comes from the chain
+      Then the BNB price comes from a price feed on BNB Smart Chain
+      And a BNB price more than an hour old isn't used
+
+    Scenario: An admin sets the TRUc price until the market opens
+      Given the market in file 16 hasn't opened
+      When an admin sets the TRUc price to $0.50
+      Then withdrawal fees use $0.50 per TRUc
+      And the change is written to the audit log
+      And members who aren't admins can't change it
+
+    Scenario: The market sets the TRUc price once it opens
+      Given the market in file 16 is open
+      Then withdrawal fees use the price of the market's last TRUc trade
+
+    Scenario: No withdrawals without a TRUc price
+      Given no TRUc price has been set
+      When I try to start a withdrawal
+      Then I'm told withdrawals can't start until the TRUc price is set
 
   Rule: Depositing TRUc from an outside wallet
 

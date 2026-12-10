@@ -1,7 +1,7 @@
 <script>
 	import { enhance } from '$app/forms';
 	import { untrack } from 'svelte';
-	import { formatEntry, formatLarge } from '#lib/units.js';
+	import { formatEntry, formatLarge, formatTruc } from '#lib/units.js';
 	let { data, form } = $props();
 	let token = $state(untrack(() => form?.token ?? 'TRUG'));
 	let busy = $state(false);
@@ -65,16 +65,42 @@
 				<p class="mono addr">{data.chain.depositAddress}</p>
 				<p class="muted">Send only TRUc on {data.chain.network} to this address.</p>
 			{/if}
-			<form method="POST" action="?/withdraw" use:enhance>
-				<div class="field"><label class="label" for="address">Withdraw to address</label><input id="address" name="address" placeholder="0x…" value={form?.address ?? ''} required /></div>
-				<div class="field"><label class="label" for="wamount">Amount (TRUcys)</label><input id="wamount" name="amount" inputmode="numeric" value={form?.amount ?? ''} required /></div>
-				{#if form?.action === 'withdraw' && form?.error}<p class="error" role="alert">⚠ {form.error}</p>{/if}
-				{#if form?.action === 'withdraw' && form?.status}<p class="ok" role="status">✓ Withdrawal {form.status === 'review' ? 'waiting for an admin’s review' : 'is on its way'}</p>{/if}
-				<button class="btn block">Withdraw TRUc</button>
-			</form>
+			{#if form?.action === 'quote' && form.quote}
+				{@const q = form.quote}
+				<div class="review" aria-label="Review withdrawal">
+					<h3>Review withdrawal</h3>
+					{#if form.notice}<p class="notice" role="status">{form.notice}</p>{/if}
+					<dl>
+						<dt>To</dt><dd class="mono addr">{q.toAddress}</dd>
+						<dt>From your wallet</dt><dd data-quote="amount">{formatTruc(q.amount)}</dd>
+						<dt>Network fee</dt><dd data-quote="fee">{formatTruc(q.fee)}</dd>
+						<dt>Arrives</dt><dd data-quote="arrives"><strong>{formatTruc(q.arrives)}</strong></dd>
+					</dl>
+					<p class="muted">The network fee pays for sending on {data.chain.network} (BNB at {q.bnbUsd}, TRUc at {q.trucUsd}). It goes to the Jubilee Supply, and this price holds for 2 minutes.</p>
+					<form method="POST" action="?/withdraw" use:enhance>
+						<input type="hidden" name="quoteId" value={q.id} />
+						<button class="btn block">Confirm withdrawal</button>
+					</form>
+					<a class="btn secondary block cancel" href="/wallet">Cancel</a>
+				</div>
+			{:else}
+				<form method="POST" action="?/quote" use:enhance>
+					<div class="field"><label class="label" for="address">Withdraw to address</label><input id="address" name="address" placeholder="0x…" value={form?.address ?? ''} required /></div>
+					<div class="field"><label class="label" for="wamount">Amount (TRUcys)</label><input id="wamount" name="amount" inputmode="numeric" value={form?.amount ?? ''} required /></div>
+					{#if form?.action === 'withdraw' && form?.error}<p class="error" role="alert">⚠ {form.error}</p>{/if}
+					{#if form?.action === 'withdraw' && form?.status}<p class="ok" role="status">✓ Withdrawal {form.status === 'review' ? 'waiting for an admin’s review' : 'is on its way'}</p>{/if}
+					<p class="muted">You'll see the network fee before anything is sent. It comes out of the amount.</p>
+					<button class="btn block">Review withdrawal</button>
+				</form>
+			{/if}
 		{/if}
 		{#each data.chain.withdrawals as w}
-			<p class="muted">{formatEntry('TRUC', w.amount)} → <span class="mono">{w.toAddress.slice(0, 8)}…</span> · <strong>{w.status === 'sent' ? 'Sent' : w.status === 'failed' ? 'Failed — returned' : w.status === 'review' ? 'Waiting for review' : 'Pending'}</strong>{#if w.chainTx} · {@render txLink(w.chainTx)}{/if}</p>
+			<p class="muted">
+				{formatTruc(w.amount)}{#if w.fee !== '0'}{' '}<span>(fee {formatTruc(w.fee)})</span>{/if}
+				→ <span class="mono">{w.toAddress.slice(0, 8)}…</span>
+				· <strong>{w.status === 'sent' ? 'Sent' : w.status === 'failed' ? 'Failed — returned' : w.status === 'review' ? 'Waiting for review' : 'Pending'}</strong>
+				{#if w.chainTx}· {@render txLink(w.chainTx)}{/if}
+			</p>
 		{/each}
 	</section>
 {/if}
@@ -106,6 +132,12 @@
 	.c { background: var(--truc-bg); } .c strong { color: var(--truc); }
 	.tx { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid var(--border); }
 	.note { font-size: 0.88rem; overflow-wrap: anywhere; }
+	.review h3 { margin: 4px 0 8px; }
+	.review dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; margin: 0 0 10px; }
+	.review dt { color: var(--text-md); }
+	.review dd { margin: 0; font-family: var(--mono); text-align: right; overflow-wrap: anywhere; }
+	.review .notice { background: var(--gold-bg); color: var(--gold); padding: 8px 10px; border-radius: 10px; font-weight: 700; }
+	.cancel { margin-top: 8px; text-align: center; }
 	.amt { font-family: var(--mono); font-weight: 700; color: #15803d; white-space: nowrap; }
 	.amt.out { color: var(--red); }
 	.addr { overflow-wrap: anywhere; background: var(--panel); padding: 8px 10px; border-radius: 10px; }

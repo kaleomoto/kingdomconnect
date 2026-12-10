@@ -3,8 +3,9 @@ import { Given, When, Then } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Contract, Wallet, isAddress } from 'ethers';
-import { requestWithdrawal, approveWithdrawal, depositAddressFor, rescanDeposits, listWithdrawals, anchorLedger, chainChecks } from '../../src/lib/server/chain/bridge.js';
+import { chainConfig, requestWithdrawal, approveWithdrawal, depositAddressFor, rescanDeposits, listWithdrawals, anchorLedger, chainChecks } from '../../src/lib/server/chain/bridge.js';
 import { runNightlyChecks, withdrawalsPaused } from '../../src/lib/server/checks.js';
+import { quoteWithdrawal, confirmWithdrawal, trucysForFee, parsePrice, bnbUsd, setTrucPrice, trucUsd, networkFeeWei } from '../../src/lib/server/chain/fees.js';
 import { grantStaffRole } from '../../src/lib/server/accounts.js';
 import { send } from '../../src/lib/server/money.js';
 import { canSpendFrom, systemWalletId, balancesFor, historyFor, ownerWalletId } from '../../src/lib/server/ledger.js';
@@ -12,6 +13,7 @@ import { TRUCYS_PER_TRUC, parseEntry } from '../../src/lib/units.js';
 
 const TRUC = TRUCYS_PER_TRUC;
 const me = (w) => ({ type: 'person', id: w.me.id });
+const jubileeTruc = async (db) => BigInt((await db.query(`select b.amount from balances b join wallets w on w.id = b.wallet_id where w.owner_type = 'system' and w.kind = 'jubilee_supply' and w.token = 'TRUC'`)).rows[0]?.amount ?? 0);
 const bridgeBalance = async (db) => BigInt((await db.query(`select b.amount from balances b join wallets w on w.id = b.wallet_id where w.owner_type = 'system' and w.kind = 'bridge' and w.token = 'TRUC'`)).rows[0]?.amount ?? 0);
 
 async function verify(world, person = world.me) {
@@ -123,26 +125,48 @@ Given('my ID is verified and trading is open in my state', async function () {
 	await this.chain();
 	this.account = await verify(this);
 });
-When(/^I withdraw ([\d,]+) TRUc to my BNB Smart Chain address$/, async function (n) {
-	const c = await this.chain();
+// The two steps a member takes: see the fee, then confirm
+async function startWithdrawal(world, amount, to = Wallet.createRandom().address) {
+	const c = await world.chain();
+	world.account ||= await verify(world);
+	world.to = to;
+	world.quote = await quoteWithdrawal(world._db, c.cfg, { account: world.account, toAddress: to, amount });
+	return world.quote;
+}
+When(/^I start a withdrawal of ([\d,]+) TRUc to my BNB Smart Chain address$/, async function (n) {
+	this.myBefore = await this.balance(me(this), 'TRUC');
+	await startWithdrawal(this, BigInt(n.replace(/,/g, '')) * TRUC);
+});
+Then('I see the network fee in TRUc and how much TRUc will arrive, before I confirm', async function () {
+	const q = this.quote;
+	assert.ok(q.fee > 0n, 'there is a fee');
+	assert.equal(q.arrives, q.amount - q.fee);
+	assert.equal(q.fee, trucysForFee(q.feeWei, q.bnbUsd, q.trucUsd), 'BNB → dollars → TRUc, rounded up');
+	assert.equal(await this.balance(me(this), 'TRUC'), this.myBefore, 'nothing has moved yet');
+});
+When('I confirm the withdrawal', async function () {
 	this.acted = true;
-	this.to = outsider(this).address;
 	this.bridgeBefore = await bridgeBalance(this._db);
-	this.withdrawal = await requestWithdrawal(this._db, c.cfg, { account: this.account, toAddress: this.to, amount: BigInt(n.replace(/,/g, '')) * TRUC });
+	this.jubileeBefore = await jubileeTruc(this._db);
+	await this.attempt(() => confirmWithdrawal(this._db, this._chain.cfg, { account: this.account, quoteId: this.quote.id }));
+	this.withdrawal = this.result;
 });
-Then('I see the network fee before I confirm', function () {
-	return 'pending'; // who pays BNB network fees is an open decision (file 31)
+Then(/^([\d,]+) TRUc leave my TRUc wallet$/, async function (n) {
+	assert.ok(this.result, this.message);
+	assert.equal(this.myBefore - (await this.balance(me(this), 'TRUC')), BigInt(n) * TRUC);
 });
-Then(/^the ledger moves ([\d,]+) TRUc from my TRUc wallet to the Bridge wallet$/, async function (n) {
-	assert.equal((await bridgeBalance(this._db)) - this.bridgeBefore, BigInt(n) * TRUC);
+Then('the ledger puts the network fee into the Jubilee Supply and the rest into the Bridge wallet', async function () {
+	assert.equal((await jubileeTruc(this._db)) - this.jubileeBefore, this.quote.fee);
+	assert.equal((await bridgeBalance(this._db)) - this.bridgeBefore, this.quote.arrives);
 });
-Then(/^the server sends ([\d,]+) TRUc to my address$/, async function (n) {
-	assert.equal(await this._chain.truc.balanceOf(this.to), BigInt(n) * TRUC);
+Then('the server sends the rest to my address', async function () {
+	assert.equal(await this._chain.truc.balanceOf(this.to), this.quote.arrives);
 });
 Then('the withdrawal shows "Pending", then "Sent" with a link to the BNB transaction', async function () {
 	const [w] = await listWithdrawals(this._db, this.me.id);
 	assert.equal(w.status, 'sent');
 	assert.match(w.chainTx, /^0x[0-9a-f]{64}$/);
+	if (this.quote) assert.equal(BigInt(w.fee), this.quote.fee);
 });
 
 When("I enter an address that isn't a valid BNB Smart Chain address", async function () {
@@ -167,14 +191,18 @@ When('I try to withdraw part of a TRUcys', async function () {
 
 Given("my withdrawal couldn't be sent on BNB Smart Chain", async function () {
 	const c = await this.chain();
-	const account = await verify(this);
+	this.account = await verify(this);
 	await this.setBalance(me(this), 'TRUC', 5n * TRUC);
 	this.acted = true;
-	const broken = { ...c.cfg, localUnlocked: false }; // the signer isn't available, so the send fails
-	this.withdrawal = await requestWithdrawal(this._db, broken, { account, toAddress: Wallet.createRandom().address, amount: 2n * TRUC });
+	await startWithdrawal(this, 2n * TRUC);
+	this.jubileeBefore = await jubileeTruc(this._db);
+	const broken = { ...c.cfg, localUnlocked: false }; // the signer isn't there when it's time to send
+	this.withdrawal = await confirmWithdrawal(this._db, broken, { account: this.account, quoteId: this.quote.id });
 });
-Then('a new ledger transaction returns the TRUc to my TRUc wallet', async function () {
+Then('a new ledger transaction returns all of the TRUc to my TRUc wallet, including the network fee', async function () {
+	assert.ok(this.quote.fee > 0n);
 	assert.equal(await this.balance(me(this), 'TRUC'), 5n * TRUC);
+	assert.equal(await jubileeTruc(this._db), this.jubileeBefore, 'the fee came back from the Jubilee Supply');
 	const h = await historyFor(this._db, [await ownerWalletId(this._db, 'person', this.me.id, 'main', 'TRUC')], 10);
 	assert.ok(h.some((r) => r.memo === 'Withdrawal returned' && BigInt(r.amount) === 2n * TRUC));
 });
@@ -332,4 +360,159 @@ Then("Kingdom Connect's own BNB wallet pays the network fee", async function () 
 	const tx = await c.p.getTransaction(this.anchorTx);
 	assert.equal(tx.from, await c.anchorer.getAddress());
 	assert.ok((await c.p.getBalance(await c.anchorer.getAddress())) < this.anchorerBefore);
+});
+
+// ── Members pay the network fee out of the TRUc they withdraw ──
+const WEI = 10n ** 18n;
+const bnbToWei = (text) => { const [i, f = ''] = text.split('.'); return BigInt(i) * WEI + BigInt((f + '0'.repeat(18)).slice(0, 18)); };
+Given(/^sending TRUc on BNB Smart Chain costs ([\d.]+) BNB right now$/, function (bnb) { this.feeWei = bnbToWei(bnb); });
+Given(/^BNB is worth \$([\d.]+) and TRUc is worth \$([\d.]+)$/, function (bnb, truc) { this.prices = { bnb: parsePrice(bnb), truc: parsePrice(truc) }; });
+When(/^I start a withdrawal of ([\d,.]+) TRUc$/, async function (n) {
+	this.acted = true;
+	this.amount = coinsTruc(n);
+	this.fee = trucysForFee(this.feeWei, this.prices.bnb, this.prices.truc);
+	// and a real quote on the chain works the fee out the same way from the live gas price and prices
+	await this.setBalance(me(this), 'TRUC', 5n * TRUC);
+	const q = await startWithdrawal(this, this.amount);
+	assert.equal(q.fee, trucysForFee(q.feeWei, q.bnbUsd, q.trucUsd));
+});
+const coinsTruc = (n) => { const [i, f = ''] = String(n).replace(/,/g, '').split('.'); return BigInt(i) * TRUC + BigInt((f + '0'.repeat(12)).slice(0, 12)); };
+Then(/^the network fee is ([\d.]+) TRUc$/, function (n) { assert.equal(this.fee, coinsTruc(n)); });
+Then(/^([\d.]+) TRUc will arrive$/, function (n) { assert.equal(this.amount - this.fee, coinsTruc(n)); });
+
+Given('I was shown a network fee less than 2 minutes ago', async function () {
+	await this.chain();
+	this.account = await verify(this);
+	await this.setBalance(me(this), 'TRUC', 5n * TRUC);
+	this.myBefore = 5n * TRUC;
+	await startWithdrawal(this, 2n * TRUC);
+});
+When('the network gets busier before I confirm', async function () {
+	const c = this._chain;
+	await c.p.send('hardhat_setNextBlockBaseFeePerGas', ['0x' + (50n * 10n ** 9n).toString(16)]); // 50 gwei
+	await c.p.send('hardhat_mine', ['0x1']);
+	this.busierFeeWei = await networkFeeWei(c.cfg, { toAddress: this.to, amount: this.quote.amount });
+	assert.ok(this.busierFeeWei > this.quote.feeWei, 'sending costs more now');
+	this.jubileeBefore = await jubileeTruc(this._db);
+	this.acted = true;
+	this.withdrawal = await confirmWithdrawal(this._db, c.cfg, { account: this.account, quoteId: this.quote.id });
+});
+Then('I pay the fee I was shown', async function () {
+	assert.equal(await this.balance(me(this), 'TRUC'), this.myBefore - this.quote.amount);
+	assert.equal((await jubileeTruc(this._db)) - this.jubileeBefore, this.quote.fee);
+	assert.equal(await this._chain.truc.balanceOf(this.to), this.quote.arrives);
+});
+
+Given('I was shown a network fee more than 2 minutes ago', async function () {
+	await this.chain();
+	this.account = await verify(this);
+	await this.setBalance(me(this), 'TRUC', 5n * TRUC);
+	this.myBefore = 5n * TRUC;
+	await startWithdrawal(this, 2n * TRUC);
+	await this._db.query(`update withdrawal_quotes set created_at = now() - interval '121 seconds', expires_at = now() - interval '1 second' where id = $1`, [this.quote.id]);
+});
+Then('nothing is withdrawn yet', async function () {
+	assert.equal(this.error?.code, 'quote_expired', this.message);
+	assert.equal(await this.balance(me(this), 'TRUC'), this.myBefore);
+	assert.equal((await this._db.query(`select count(*)::int as n from chain_withdrawals`)).rows[0].n, 0);
+});
+Then("I'm shown the current fee and asked to confirm again", async function () {
+	const fresh = this.error.quote;
+	assert.ok(fresh && fresh.id !== this.quote.id, 'a new quote');
+	assert.ok(new Date(fresh.expiresAt) > new Date(), 'good for another 2 minutes');
+	assert.match(this.message, /confirm again/);
+	const again = await confirmWithdrawal(this._db, this._chain.cfg, { account: this.account, quoteId: fresh.id });
+	assert.equal(again.status, 'sent');
+});
+
+Given('I confirmed a withdrawal', async function () {
+	await this.chain();
+	this.account = await verify(this);
+	await this.setBalance(me(this), 'TRUC', 5n * TRUC);
+	await startWithdrawal(this, 2n * TRUC);
+	this.first = await confirmWithdrawal(this._db, this._chain.cfg, { account: this.account, quoteId: this.quote.id });
+});
+When('the same confirmation reaches the server again', async function () {
+	this.acted = true;
+	this.second = await confirmWithdrawal(this._db, this._chain.cfg, { account: this.account, quoteId: this.quote.id });
+});
+Then('only one withdrawal is made', async function () {
+	assert.equal(this.second.duplicate, true);
+	assert.equal(this.second.id, this.first.id);
+	assert.equal((await this._db.query(`select count(*)::int as n from chain_withdrawals`)).rows[0].n, 1);
+	assert.equal(await this.balance(me(this), 'TRUC'), 3n * TRUC);
+	assert.equal(await this._chain.truc.balanceOf(this.to), this.quote.arrives);
+});
+
+When('I try to withdraw less TRUc than the network fee', async function () {
+	const c = await this.chain();
+	this.account = await verify(this);
+	await this.setBalance(me(this), 'TRUC', 5n * TRUC);
+	await this.attempt(() => quoteWithdrawal(this._db, c.cfg, { account: this.account, toAddress: Wallet.createRandom().address, amount: 1n }));
+});
+Then("I'm told the amount doesn't cover the network fee", function () {
+	assert.equal(this.error?.code, 'fee_too_high');
+	assert.match(this.message, /^This amount doesn't cover the network fee of [\d.,]+ TRUc$/);
+});
+
+Then('the BNB price comes from a price feed on BNB Smart Chain', async function () {
+	const c = await this.chain();
+	assert.equal(await bnbUsd(c.cfg), 600n * 10n ** 8n);
+	await (await c.feed.setAnswer(612n * 10n ** 8n)).wait();
+	assert.equal(await bnbUsd(c.cfg), 612n * 10n ** 8n, 'follows the feed');
+	// on BNB Smart Chain itself a typed-in price is never used
+	assert.equal(chainConfig({ CHAIN_RPC_URL: 'x', TRUC_TOKEN_ADDRESS: 'x', CHAIN_ID: '56', BNB_USD_PRICE: '600' }).bnbUsdPrice, null);
+});
+Then("a BNB price more than an hour old isn't used", async function () {
+	const c = this._chain;
+	const now = (await c.p.getBlock('latest')).timestamp;
+	await (await c.feed.setUpdatedAt(now - 3601)).wait();
+	await assert.rejects(bnbUsd(c.cfg), (e) => e.code === 'stale_price');
+	this.account = await verify(this);
+	await assert.rejects(quoteWithdrawal(this._db, c.cfg, { account: this.account, toAddress: Wallet.createRandom().address, amount: TRUC }), (e) => e.code === 'stale_price');
+});
+
+Given("the market in file 16 hasn't opened", async function () {
+	await this.db(); // the market isn't built, so nothing to do
+});
+When(/^an admin sets the TRUc price to \$([\d.]+)$/, async function (usd) {
+	const c = await this.chain();
+	this.acted = true;
+	await setTrucPrice(this._db, { adminId: c.admin.id, usd });
+});
+Then(/^withdrawal fees use \$([\d.]+) per TRUc$/, async function (usd) {
+	assert.equal(await trucUsd(this._db), parsePrice(usd));
+	this.account = await verify(this);
+	await this.setBalance(me(this), 'TRUC', 5n * TRUC);
+	const q = await startWithdrawal(this, TRUC);
+	assert.equal(q.trucUsd, parsePrice(usd));
+});
+Then('the change is written to the audit log', async function () {
+	const row = (await this._db.query(`select actor_id, detail from audit_log where action = 'set_truc_price' order by id desc limit 1`)).rows[0];
+	assert.equal(row.actor_id, this._chain.admin.id);
+});
+Then("members who aren't admins can't change it", async function () {
+	await assert.rejects(setTrucPrice(this._db, { adminId: this.me.id, usd: '99' }), (e) => e.code === 'forbidden');
+	assert.equal(await trucUsd(this._db), parsePrice('0.50'));
+});
+Given('the market in file 16 is open', function () {
+	return 'pending'; // the market comes with file 16
+});
+
+Given('no TRUc price has been set', async function () {
+	this.noTrucPrice = true;
+	await this.chain();
+	assert.equal(await trucUsd(this._db), null);
+});
+When('I try to start a withdrawal', async function () {
+	this.account = await verify(this);
+	await this.setBalance(me(this), 'TRUC', 5n * TRUC);
+	await this.attempt(() => quoteWithdrawal(this._db, this._chain.cfg, { account: this.account, toAddress: Wallet.createRandom().address, amount: TRUC }));
+});
+Then("I'm told withdrawals can't start until the TRUc price is set", function () {
+	assert.equal(this.error?.code, 'no_price');
+	assert.equal(this.message, "Withdrawals can't start until the TRUc price is set");
+});
+Then("withdrawal fees use the price of the market's last TRUc trade", function () {
+	return 'pending'; // the market comes with file 16
 });

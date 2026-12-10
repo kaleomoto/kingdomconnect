@@ -1,6 +1,6 @@
 import { json, error } from '@sveltejs/kit';
 import { timingSafeEqual } from 'node:crypto';
-import { env } from '$env/dynamic/private';
+import { env } from '#lib/server/env.js';
 import { chainConfig, rescanDeposits } from '#lib/server/chain/bridge.js';
 /**
  * The blockchain data provider calls this when something reaches a deposit address. The message itself

@@ -53,6 +53,7 @@ function startApp() {
 
 const T = () => JSON.parse(readFileSync('contracts/artifacts/TRUc.json', 'utf8'));
 const A = () => JSON.parse(readFileSync('contracts/artifacts/LedgerAnchor.json', 'utf8'));
+const F = () => JSON.parse(readFileSync('contracts/artifacts/MockPriceFeed.json', 'utf8'));
 
 // Display names the spec uses for the people it mentions
 const PEOPLE = { marcus: 'Marcus T.', priya: 'Priya S.', rachel: 'Rachel K.' };
@@ -158,17 +159,25 @@ export class KingdomWorld extends World {
 		const RPC = `http://127.0.0.1:${CHAIN_PORT}`;
 		const p = new JsonRpcProvider(RPC, 31337, { staticNetwork: true, cacheTimeout: -1 });
 		const [stewards, custody, anchorer] = await Promise.all([0, 1, 2].map((i) => p.getSigner(i)));
-		const t = T(), a = A();
+		const t = T(), a = A(), f = F();
 		const truc = await (await new ContractFactory(t.abi, t.bytecode, stewards).deploy(await stewards.getAddress())).waitForDeployment();
 		const anchor = await (await new ContractFactory(a.abi, a.bytecode, stewards).deploy(await stewards.getAddress(), await anchorer.getAddress())).waitForDeployment();
+		// A stand-in for the BNB/USD price feed: $600, with 8 decimals like Chainlink's
+		const feed = await (await new ContractFactory(f.abi, f.bytecode, stewards).deploy(8, 600n * 10n ** 8n)).waitForDeployment();
 		// Back the ledger's genesis: 7,000,000 TRUc issued into custody
 		await (await truc.issue(await custody.getAddress(), 7_000_000n * 10n ** 12n)).wait();
 		const cfg = chainConfig({
 			CHAIN_RPC_URL: RPC, CHAIN_ID: '31337', TRUC_TOKEN_ADDRESS: await truc.getAddress(), LEDGER_ANCHOR_ADDRESS: await anchor.getAddress(),
 			DEPOSIT_XPUB: HDNodeWallet.createRandom(undefined, "m/44'/60'/0'/0").neuter().extendedKey, DEPOSIT_CONFIRMATIONS: '0',
-			WITHDRAW_REVIEW_LIMIT_TRUC: '1000', LOCAL_UNLOCKED_SIGNERS: 'true'
+			WITHDRAW_REVIEW_LIMIT_TRUC: '1000', LOCAL_UNLOCKED_SIGNERS: 'true', BNB_USD_FEED: await feed.getAddress()
 		});
-		this._chain = { p, stewards, custody, anchorer, truc, anchor, cfg, t, signer: (i) => p.getSigner(i) };
+		// Until the market opens, an admin sets the TRUc price
+		const { setTrucPrice } = await import('../../src/lib/server/chain/fees.js');
+		const { grantStaffRole } = await import('../../src/lib/server/accounts.js');
+		const admin = await this.person('Admin', 'kcadmin');
+		await grantStaffRole(await this.db(), { accountId: admin.id, role: 'admin' });
+		if (!this.noTrucPrice) await setTrucPrice(this._db, { adminId: admin.id, usd: '0.50' });
+		this._chain = { p, stewards, custody, anchorer, truc, anchor, feed, cfg, t, admin, signer: (i) => p.getSigner(i) };
 		return this._chain;
 	}
 

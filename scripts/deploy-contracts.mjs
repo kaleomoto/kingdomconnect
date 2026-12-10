@@ -36,13 +36,22 @@ if (local) {
 	genesisNote = `Next: the stewards' multisig proposes and approves issue(${bridge}, ${GENESIS}) on ${trucAddr}.`;
 }
 
+// Withdrawal fees need a BNB price. Locally, a stand-in feed at $600; elsewhere, use Chainlink's BNB/USD
+// feed for that chain (set BNB_USD_FEED to its address from Chainlink's docs).
+let feedAddr = process.env.BNB_USD_FEED || null;
+if (local && !feedAddr) {
+	const F = art('MockPriceFeed');
+	feedAddr = await (await (await new ContractFactory(F.abi, F.bytecode, deployer).deploy(8, 600n * 10n ** 8n)).waitForDeployment()).getAddress();
+}
+
 // Deposit addresses come from an extended public key; the matching private keys stay with your custody provider
 let xpub = process.env.DEPOSIT_XPUB;
 if (!xpub && local) xpub = HDNodeWallet.createRandom(undefined, "m/44'/60'/0'/0").neuter().extendedKey;
 
 mkdirSync(path.join(root, 'contracts/deployments'), { recursive: true });
-const out = { chainId, rpc: local ? rpc : undefined, TRUc: trucAddr, LedgerAnchor: anchorAddr, stewards, bridge, anchorer, deployedAt: new Date().toISOString() };
+const out = { chainId, rpc: local ? rpc : undefined, TRUc: trucAddr, LedgerAnchor: anchorAddr, bnbUsdFeed: feedAddr, stewards, bridge, anchorer, deployedAt: new Date().toISOString() };
 writeFileSync(path.join(root, 'contracts/deployments', `${chainId}.json`), JSON.stringify(out, null, 2));
 console.log(genesisNote);
+console.log('Then set the TRUc price for withdrawal fees: npm run admin -- truc-price 0.50 --by @youradmin');
 console.log('\nAdd to .env:\n');
-console.log(`CHAIN_RPC_URL=${rpc}\nCHAIN_ID=${chainId}\nTRUC_TOKEN_ADDRESS=${trucAddr}\nLEDGER_ANCHOR_ADDRESS=${anchorAddr}${xpub ? `\nDEPOSIT_XPUB=${xpub}` : ''}${local ? '\nLOCAL_UNLOCKED_SIGNERS=true\nDEPOSIT_CONFIRMATIONS=0' : ''}`);
+console.log(`CHAIN_RPC_URL=${rpc}\nCHAIN_ID=${chainId}\nTRUC_TOKEN_ADDRESS=${trucAddr}\nLEDGER_ANCHOR_ADDRESS=${anchorAddr}${feedAddr ? `\nBNB_USD_FEED=${feedAddr}` : ''}${xpub ? `\nDEPOSIT_XPUB=${xpub}` : ''}${local ? '\nLOCAL_UNLOCKED_SIGNERS=true\nDEPOSIT_CONFIRMATIONS=0' : ''}`);

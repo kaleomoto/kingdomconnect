@@ -1,5 +1,5 @@
 import { json } from '@sveltejs/kit';
-import { env } from '$env/dynamic/private';
+import { env } from '#lib/server/env.js';
 import { requireCron } from '#lib/server/cron.js';
 import { runNightlyChecks } from '#lib/server/checks.js';
 import { chainConfig } from '#lib/server/chain/bridge.js';

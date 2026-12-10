@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
-const names = ['TRUc', 'LedgerAnchor'];
+const names = ['TRUc', 'LedgerAnchor', 'MockPriceFeed']; // MockPriceFeed is for local tests only
 const input = {
 	language: 'Solidity',
 	sources: Object.fromEntries(names.map((n) => [`contracts/${n}.sol`, { content: readFileSync(path.join(root, 'contracts', `${n}.sol`), 'utf8') }])),

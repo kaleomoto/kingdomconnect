@@ -10,7 +10,7 @@
 import { Contract, HDNodeWallet, JsonRpcProvider, Wallet, getAddress, id as topicId, isAddress, zeroPadValue } from 'ethers';
 import TRUcArtifact from '../../../../contracts/artifacts/TRUc.json' with { type: 'json' };
 import AnchorArtifact from '../../../../contracts/artifacts/LedgerAnchor.json' with { type: 'json' };
-import { TRUCYS_PER_TRUC } from '../../units.js';
+import { TRUCYS_PER_TRUC, formatTruc } from '../../units.js';
 import { LedgerError, ownerWalletId, postTransaction, reverseTransaction, systemWalletId } from '../ledger.js';
 
 const NETWORK_NAMES = { 56: 'BNB Smart Chain', 97: 'BNB Smart Chain Testnet', 31337: 'Local test chain' };
@@ -31,6 +31,11 @@ export function chainConfig(env) {
 		depositXpub: env.DEPOSIT_XPUB || null,
 		confirmations: Number(env.DEPOSIT_CONFIRMATIONS ?? 15),
 		reviewLimit: BigInt(env.WITHDRAW_REVIEW_LIMIT_TRUC || '1000') * TRUCYS_PER_TRUC,
+		// The BNB price for withdrawal fees: a Chainlink-style price feed on the chain. A fixed
+		// BNB_USD_PRICE is only for local and testnet use, and is ignored on BNB Smart Chain itself.
+		bnbUsdFeed: env.BNB_USD_FEED || null,
+		bnbUsdPrice: chainId === 56 ? null : env.BNB_USD_PRICE || null,
+		priceMaxAgeSeconds: Number(env.PRICE_MAX_AGE_SECONDS || 3600),
 		// Development only: unlocked accounts on the local test chain, or keys in settings.
 		// The live app signs through a key management service instead (see README).
 		localUnlocked: chainId === 31337 && env.LOCAL_UNLOCKED_SIGNERS === 'true',
@@ -83,30 +88,43 @@ export async function depositAddressFor(db, cfg, accountId) {
 
 // ── Withdrawals ──
 export async function listWithdrawals(db, accountId) {
-	const { rows } = await db.query(`select id, to_address, amount::text as amount, status, chain_tx, created_at from chain_withdrawals where account_id = $1 order by created_at desc limit 10`, [accountId]);
-	return rows.map((r) => ({ id: r.id, toAddress: r.to_address, amount: r.amount, status: r.status, chainTx: r.chain_tx }));
+	const { rows } = await db.query(`select id, to_address, amount::text as amount, fee::text as fee, status, chain_tx, created_at from chain_withdrawals where account_id = $1 order by created_at desc limit 10`, [accountId]);
+	return rows.map((r) => ({ id: r.id, toAddress: r.to_address, amount: r.amount, fee: r.fee, status: r.status, chainTx: r.chain_tx }));
 }
 
 // Set by the nightly checks (src/lib/server/checks.js) when the ledger and the chain disagree
 const isPaused = async (db) => (await db.query(`select 1 from chain_state where key = 'withdrawals_paused'`)).rows.length > 0;
 
-/** A member asks to withdraw TRUc (whole TRUcys) to a BNB Smart Chain address */
-export async function requestWithdrawal(db, cfg, { account, toAddress, amount, send = true }) {
+/**
+ * A member withdraws TRUc (whole TRUcys) to a BNB Smart Chain address. The network fee, in TRUcys, comes
+ * out of the amount and goes to the Jubilee Supply; the rest goes to the Bridge wallet and is sent on chain.
+ * Members reach this through confirmWithdrawal (fees.js), which supplies the fee they were shown.
+ */
+export async function requestWithdrawal(db, cfg, { account, toAddress, amount, fee = 0n, quoteId = null, send = true }) {
 	if (!account.idVerified || !account.tradingOpen) throw new LedgerError('credits_mode', 'Withdrawing TRUc needs a verified ID in a state where trading is open.');
 	if (!isAddress(toAddress)) throw new LedgerError('bad_address', "That isn't a valid BNB Smart Chain address");
 	if (typeof amount !== 'bigint' || amount <= 0n) throw new LedgerError('bad_amount', 'Enter a whole number of TRUcys');
 	if (await isPaused(db)) throw new LedgerError('withdrawals_paused', 'TRUc withdrawals are paused while Kingdom Connect checks the ledger against the chain. Your TRUc are safe; please try again later.');
+	if (typeof fee !== 'bigint' || fee < 0n) throw new LedgerError('bad_amount', 'The network fee is missing');
+	if (fee >= amount) throw new LedgerError('fee_too_high', `This amount doesn't cover the network fee of ${formatTruc(fee)}`);
+	const net = amount - fee;
 	const status = amount > cfg.reviewLimit ? 'review' : 'pending';
 	const from = await ownerWalletId(db, 'person', account.id, 'main', 'TRUC');
 	const bridge = await systemWalletId(db, 'bridge', 'TRUC');
+	const entries = [{ walletId: from, amount: -amount }, { walletId: bridge, amount: net }];
+	if (fee > 0n) entries.push({ walletId: await systemWalletId(db, 'jubilee_supply', 'TRUC'), amount: fee });
 	let withdrawalId;
 	await postTransaction(db, {
-		type: 'withdrawal', actorId: account.id, memo: `Withdrawal to ${getAddress(toAddress)}`,
-		entries: [{ walletId: from, amount: -amount }, { walletId: bridge, amount }],
+		type: 'withdrawal', actorId: account.id, entries,
+		memo: `Withdrawal to ${getAddress(toAddress)}${fee > 0n ? ` (network fee ${formatTruc(fee)})` : ''}`,
 		within: async (q, tx) => {
+			if (quoteId) {
+				const claimed = (await q.query(`update withdrawal_quotes set used_at = now() where id = $1 and account_id = $2 and used_at is null returning id`, [quoteId, account.id])).rows[0];
+				if (!claimed) throw new LedgerError('quote_used', 'This withdrawal has already been confirmed');
+			}
 			const { rows } = await q.query(
-				`insert into chain_withdrawals (account_id, to_address, amount, status, ledger_tx) values ($1, $2, $3, $4, $5) returning id`,
-				[account.id, getAddress(toAddress), amount.toString(), status, tx.id]
+				`insert into chain_withdrawals (account_id, to_address, amount, fee, status, ledger_tx, quote_id) values ($1, $2, $3, $4, $5, $6, $7) returning id`,
+				[account.id, getAddress(toAddress), net.toString(), fee.toString(), status, tx.id, quoteId]
 			);
 			withdrawalId = rows[0].id;
 		}

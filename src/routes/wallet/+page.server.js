@@ -1,9 +1,16 @@
 import { fail } from '@sveltejs/kit';
-import { env } from '$env/dynamic/private';
+import { env } from '#lib/server/env.js';
 import { balancesFor, historyFor, LedgerError } from '#lib/server/ledger.js';
 import { send, moneyMessage, amountMessage } from '#lib/server/money.js';
 import { parseEntry } from '#lib/units.js';
-import { chainConfig, depositAddressFor, requestWithdrawal, listWithdrawals } from '#lib/server/chain/bridge.js';
+import { chainConfig, depositAddressFor, listWithdrawals } from '#lib/server/chain/bridge.js';
+import { quoteWithdrawal, confirmWithdrawal, priceText } from '#lib/server/chain/fees.js';
+
+/** A fee quote as the page shows it (amounts as text) */
+const quoteView = (q) => ({
+	id: q.id, toAddress: q.toAddress, amount: q.amount.toString(), fee: q.fee.toString(), arrives: q.arrives.toString(),
+	bnbUsd: priceText(q.bnbUsd), trucUsd: priceText(q.trucUsd), expiresAt: q.expiresAt
+});
 
 /** @type {import('./$types').PageServerLoad} */
 export async function load({ locals, url }) {
@@ -47,7 +54,8 @@ export const actions = {
 		}
 		return { action: 'send', sent: `${values.amount} ${tokenWord[token]} to @${values.to.replace(/^@/, '').replace(/\.tru$/, '')}.tru` };
 	},
-	withdraw: async ({ request, locals }) => {
+	// Step 1: work out the network fee and show it before anything moves
+	quote: async ({ request, locals }) => {
 		const cfg = chainConfig(env);
 		if (!cfg) return fail(400, { action: 'withdraw', error: 'BNB Smart Chain isn’t connected yet' });
 		const f = await request.formData();
@@ -55,10 +63,23 @@ export const actions = {
 		const amount = parseEntry('TRUC', values.amount);
 		if (!amount) return fail(400, { action: 'withdraw', ...values, error: 'Enter a whole number of TRUcys' });
 		try {
-			const w = await requestWithdrawal(locals.db, cfg, { account: locals.user, toAddress: values.address, amount });
-			return { action: 'withdraw', status: w.status };
+			return { action: 'quote', quote: quoteView(await quoteWithdrawal(locals.db, cfg, { account: locals.user, toAddress: values.address, amount })) };
 		} catch (e) {
 			if (e instanceof LedgerError) return fail(400, { action: 'withdraw', ...values, error: e.message });
+			throw e;
+		}
+	},
+	// Step 2: confirm the quote; the member pays the fee they were shown
+	withdraw: async ({ request, locals }) => {
+		const cfg = chainConfig(env);
+		if (!cfg) return fail(400, { action: 'withdraw', error: 'BNB Smart Chain isn’t connected yet' });
+		const f = await request.formData();
+		try {
+			const w = await confirmWithdrawal(locals.db, cfg, { account: locals.user, quoteId: String(f.get('quoteId') || '') });
+			return { action: 'withdraw', status: w.status };
+		} catch (e) {
+			if (e?.code === 'quote_expired' && e.quote) return { action: 'quote', quote: quoteView(e.quote), notice: e.message };
+			if (e instanceof LedgerError) return fail(400, { action: 'withdraw', error: e.message });
 			throw e;
 		}
 	}
