@@ -64,6 +64,8 @@ export async function readMigrations(dir = path.resolve('db/migrations')) {
 /** Apply every migration not yet applied, in name order. @param {{name: string, sql: string}[]} migrations */
 export async function migrate(db, migrations) {
 	await db.query(`create table if not exists schema_migrations (name text primary key, applied_at timestamptz not null default now())`);
+	// Like every table here: row level security on, no policies, so only the server's own role can touch it
+	await db.query(`alter table schema_migrations enable row level security`);
 	const done = new Set((await db.query('select name from schema_migrations')).rows.map((r) => r.name));
 	for (const m of [...migrations].sort((x, y) => x.name.localeCompare(y.name))) {
 		if (done.has(m.name)) continue;
