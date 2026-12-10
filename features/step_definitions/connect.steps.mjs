@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { APP_URL } from '../support/world.mjs';
 import { setLocation } from '../../src/lib/server/match.js';
 import {
-	ChatError, chatList, chatView, createChatgroup, leaveGroup, messageChatgroup, openDirect, replyRate, sendMessage, sendNotice, startConversation
+	ChatError, chatList, chatView, createChatgroup, setFavorite, leaveGroup, messageChatgroup, openDirect, replyRate, sendMessage, sendNotice, startConversation
 } from '../../src/lib/server/messages.js';
 
 const HONOLULU = { city: 'Honolulu', region: 'HI', country: 'US' };
@@ -74,6 +74,13 @@ async function sendAt(world, chatId, body, clock, zone) {
 		`update messages set sent_at = (date_trunc('day', now() at time zone $2) + make_interval(hours => $3, mins => $4)) at time zone $2 where id = $1`,
 		[id, zone, hour, Number(m)]);
 	return id;
+}
+/** A chatgroup card on the Connect page; closed ones are opened first */
+async function card(page, name) {
+	const box = page.locator('section[aria-label="Chatgroups"]').getByRole('group', { name, exact: true });
+	await box.waitFor();
+	if (!(await box.locator(':scope > details').evaluate((d) => d.open))) await box.locator(':scope > details > summary').click();
+	return box;
 }
 const optionsMenu = async (page, label = 'Chat options') => {
 	await page.getByLabel(label).click();
@@ -344,7 +351,7 @@ When(/^I choose "☆ Add to Favorites" from a chat's options$/, async function (
 	await page.getByRole('button', { name: '☆ Add to Favorites' }).click();
 });
 Then('the chat appears under "Favorites"', async function () {
-	await this._page.locator('section[aria-label="Favorites"]').getByText('Marcus T.').waitFor();
+	await (await card(this._page, 'Favorites')).getByText('Marcus T.', { exact: true }).waitFor();
 });
 
 When(/^I move my chats with (\w+) and (\w+) into a new chatgroup "([^"]+)"$/, async function (a, b, name) {
@@ -358,13 +365,14 @@ When(/^I move my chats with (\w+) and (\w+) into a new chatgroup "([^"]+)"$/, as
 	this.picked = people;
 });
 Then(/^"([^"]+)" appears under "CHATGROUPS" with both chats$/, async function (name) {
-	const box = this._page.locator('section[aria-label="Chatgroups"]').getByRole('group', { name });
+	const box = await card(this._page, name);
 	for (const p of this.picked) await box.getByText(p.name, { exact: true }).waitFor();
 });
 
 When(/^I use "Message everyone in ([^"]+)" to send "([^"]+)"$/, async function (name, body) {
 	const cg = await chatgroup(this, name);
 	const page = await openAsMe(this, '/connect');
+	await card(page, name);
 	await page.getByRole('button', { name: `Message everyone in ${name}` }).click();
 	await page.getByLabel(`Message everyone in ${name}`, { exact: true }).fill(body);
 	await page.getByRole('button', { name: `Send to everyone in ${name}` }).click();
@@ -399,7 +407,7 @@ Then(/^"([^"]+)" gets the message once, in the group$/, async function (group) {
 When(/^I rename the chatgroup "([^"]+)" to "([^"]+)"$/, async function (from, to) {
 	const cg = await chatgroup(this, from);
 	const page = await openAsMe(this, '/connect');
-	const box = page.locator('section[aria-label="Chatgroups"]').getByRole('group', { name: from });
+	const box = await card(page, from);
 	await box.getByRole('button', { name: 'Rename' }).click();
 	await box.getByLabel('Chatgroup name').fill(to);
 	await box.getByRole('button', { name: 'Save' }).click();
@@ -409,13 +417,50 @@ Then(/^it is called "([^"]+)"$/, async function (name) {
 	await this._page.locator('section[aria-label="Chatgroups"]').getByRole('group', { name }).waitFor();
 });
 When('I delete the chatgroup', async function () {
-	const box = this._page.locator('section[aria-label="Chatgroups"]').getByRole('group', { name: this.cg.name });
+	const box = await card(this._page, this.cg.name);
 	await box.getByRole('button', { name: 'Delete' }).click();
-	await this._page.locator('section[aria-label="Chatgroups"]').waitFor({ state: 'detached' });
+	await box.waitFor({ state: 'detached' });
 });
 Then('its chats go back to "ALL CHATS"', async function () {
 	const all = this._page.locator('section[aria-label="All chats"]');
 	for (const n of ['Aiko', 'DeShawn']) await all.getByText((await this.person(n)).name, { exact: true }).waitFor();
+});
+
+Given(/^my chats with (.+) are in Favorites$/, async function (list) {
+	const db = await this.db();
+	this.favs = {};
+	for (const n of names(list)) {
+		this.favs[n] = await direct(this, n);
+		await setFavorite(db, { chatId: this.favs[n], meId: this.me.id, on: true });
+	}
+	await chatgroup(this, 'Prayer team', [this.favs[names(list)[0]]]);
+});
+Given(/^(\w+)'s chat has the most messages, then (\w+)'s, then (\w+)'s$/, async function (first, second, third) {
+	const order = [first, second, third];
+	// Aiko's chat gets the newest message, so a tie-break by date alone would put it first
+	for (const [i, n] of order.entries()) {
+		for (let k = 0; k < 6 - 2 * i; k++) await sendMessage(this._db, { chatId: this.favs[n], senderId: this.me.id, body: `Message ${k}` });
+	}
+	this.expected = order;
+});
+When('I open Connect', async function () {
+	await openAsMe(this, '/connect');
+});
+Then(/^"Favorites" is the first chatgroup, already open, marked "([^"]+)"$/, async function (mark) {
+	const first = this._page.locator('section[aria-label="Chatgroups"] [role="group"]').first();
+	assert.equal(await first.getAttribute('aria-label'), 'Favorites');
+	assert.equal(await first.locator(':scope > details').evaluate((d) => d.open), true);
+	assert.match(await first.locator('[data-chatgroup-count]').innerText(), new RegExp(`3 chats · ${mark}$`));
+});
+Then(/^it lists (.+) in that order$/, async function (list) {
+	const favs = this._page.locator('section[aria-label="Chatgroups"] [role="group"][aria-label="Favorites"] .title');
+	const want = await Promise.all(names(list).map(async (n) => (await this.person(n)).name));
+	assert.deepEqual(await favs.allInnerTexts(), want);
+});
+Then(/^my other chatgroups are closed and marked "([^"]+)"$/, async function (mark) {
+	const box = this._page.locator('section[aria-label="Chatgroups"]').getByRole('group', { name: 'Prayer team', exact: true });
+	assert.equal(await box.locator(':scope > details').evaluate((d) => d.open), false);
+	assert.match(await box.locator('[data-chatgroup-count]').innerText(), new RegExp(`1 chat · ${mark}$`));
 });
 
 // ── Notices ──

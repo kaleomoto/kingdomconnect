@@ -158,8 +158,10 @@ signer, so private keys never sit in the app's settings.
   and can then remove the chat from their list.
 - **Times**: each message shows the sender's clock, and the reader's too when it differs
   ("10:00 AM > 12:00 PM"), using profile time zones.
-- **Favorites and chatgroups**: any chat can be a favorite. Chatgroups are your own folders of chats;
-  "Message everyone in …" sends to each chat in one once (a group chat gets it once, as a group).
+- **Favorites and chatgroups**: ⭐ Favorites is the first chatgroup, open from the start, and lists
+  the longest chats first (most messages; the newest wins a tie), as in the prototype. Chatgroups are
+  your own folders of chats, closed until tapped, newest first; "Message everyone in …" sends to each
+  chat in one once (a group chat gets it once, as a group). A favorite also stays in All chats.
 - **Notices** from Kingdom Connect arrive in a chat from "Kingdom Connect Admin" that can't be answered.
 - **Reply rate** on profiles counts 1:1 chats someone else started: answered ones, plus unanswered
   ones after 24 hours. 100% when there are none. The badge is green at 70% and up, yellow at 40%,

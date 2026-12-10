@@ -415,7 +415,9 @@ export async function chatList(db, meId) {
 	const { rows } = await db.query(
 		`select c.id, c.kind, c.name, c.last_message_at, m.favorite, m.chatgroup_id, m.left_at,
 		        (select row_to_json(x) from (select kind, sender_type, sender_id, body, event from messages
-		           where chat_id = c.id and (m.left_at is null or sent_at <= m.left_at) order by sent_at desc, id desc limit 1) x) as last
+		           where chat_id = c.id and (m.left_at is null or sent_at <= m.left_at) order by sent_at desc, id desc limit 1) x) as last,
+		        (select count(*)::int from messages where chat_id = c.id and kind = 'text'
+		           and (m.left_at is null or sent_at <= m.left_at)) as length
 		 from chat_members m join chats c on c.id = m.chat_id
 		 where m.member_type = 'person' and m.member_id = $1 and m.removed_at is null
 		 order by c.last_message_at desc`, [meId]);
@@ -433,7 +435,7 @@ export async function chatList(db, meId) {
 		const preview = !l ? '' : l.kind === 'note' ? noteText(l.event, meId, who)
 			: (l.sender_type === 'person' && l.sender_id === meId ? 'You: ' : '') + l.body;
 		return {
-			id: r.id, kind: r.kind, title, favorite: r.favorite, chatgroupId: r.chatgroup_id, left: !!r.left_at, preview,
+			id: r.id, kind: r.kind, title, favorite: r.favorite, chatgroupId: r.chatgroup_id, left: !!r.left_at, preview, length: r.length,
 			tag: r.kind === 'group' ? (r.left_at ? 'YOU LEFT THIS GROUP' : `GROUP · ${current.length + 1} PEOPLE`)
 				: peer?.type === 'church' ? 'CHURCH' : peer?.type === 'business' ? 'BUSINESS' : null,
 			handle: peer?.handle ?? null, photo: peer?.photo ?? null,
@@ -442,8 +444,10 @@ export async function chatList(db, meId) {
 	});
 	const chatgroups = (await db.query(`select id, name from chatgroups where owner_id = $1 order by created_at`, [meId])).rows
 		.map((g) => ({ id: g.id, name: g.name, chats: chats.filter((c) => c.chatgroupId === g.id) }));
+	// Like the prototype: Favorites lists the longest threads first (most messages; newest breaks a tie).
+	// Chatgroups and All chats list the newest first, as the query does.
 	return {
-		favorites: chats.filter((c) => c.favorite),
+		favorites: chats.filter((c) => c.favorite).sort((a, b) => b.length - a.length),
 		chatgroups,
 		all: chats.filter((c) => !c.chatgroupId),
 		everything: chats

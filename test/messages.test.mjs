@@ -189,3 +189,22 @@ test('reply rate: answered chats others started, with unanswered ones counted af
 	await sendMessage(db, { chatId: mine, senderId: marcus.id, body: 'Hey' });
 	assert.equal(await replyRate(db, marcus.id), 70);
 });
+
+test('Favorites lists the longest chats first; a tie goes to the newest', async () => {
+	const me = await person('Fav Owner');
+	const [a, b, c, d] = await Promise.all(['Ana', 'Ben', 'Cal', 'Dee'].map(person));
+	const chat = {};
+	for (const p of [a, b, c, d]) {
+		chat[p.name] = await openDirect(db, { meId: me.id, type: 'person', id: p.id });
+		await setFavorite(db, { chatId: chat[p.name], meId: me.id, on: true });
+	}
+	const send = async (p, times) => { for (let i = 0; i < times; i++) await sendMessage(db, { chatId: chat[p.name], senderId: i % 2 ? p.id : me.id, body: `Hi ${i}` }); };
+	await send(b, 5); // longest
+	await send(a, 2);
+	await send(c, 2); // ties with Ana but is newer
+	// Dee's chat has no messages: last
+	const { favorites, chatgroups } = await chatList(db, me.id);
+	assert.deepEqual(favorites.map((f) => f.title), ['Ben', 'Cal', 'Ana', 'Dee']);
+	assert.deepEqual(favorites.map((f) => f.length), [5, 2, 2, 0]);
+	assert.deepEqual(chatgroups, []);
+});

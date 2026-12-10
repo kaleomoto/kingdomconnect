@@ -123,6 +123,14 @@ Feature: Connect — messages, group chats and chatgroups
       When I choose "☆ Add to Favorites" from a chat's options
       Then the chat appears under "Favorites"
 
+    Scenario: Favorites is the first chatgroup, longest chats first
+      Given my chats with Aiko, DeShawn and Priya are in Favorites
+      And DeShawn's chat has the most messages, then Priya's, then Aiko's
+      When I open Connect
+      Then "Favorites" is the first chatgroup, already open, marked "longest first"
+      And it lists DeShawn, Priya and Aiko in that order
+      And my other chatgroups are closed and marked "newest first"
+
     Scenario: Creating a chatgroup
       When I move my chats with Aiko and DeShawn into a new chatgroup "Prayer team"
       Then "Prayer team" appears under "CHATGROUPS" with both chats

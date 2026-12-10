@@ -82,41 +82,62 @@
 	</li>
 {/snippet}
 
-{#if data.chats.favorites.length}
-	<section aria-label="Favorites">
-		<h2 class="label">Favorites</h2>
-		<ul class="list card">{#each data.chats.favorites as c (c.id)}{@render chatRow(c)}{/each}</ul>
-	</section>
-{/if}
+{#snippet cardHead(icon, name, chats, order)}
+	<summary class="cg-sum">
+		<span class="cg-icon" class:fav={order === 'longest'} aria-hidden="true">{icon}</span>
+		<span class="cg-txt">
+			<span class="cg-name">{name}</span>
+			<span class="muted small" data-chatgroup-count>{chats.length} {chats.length === 1 ? 'chat' : 'chats'} · {order} first</span>
+		</span>
+		<span class="chev" aria-hidden="true">⌄</span>
+	</summary>
+{/snippet}
 
-{#if data.chats.chatgroups.length}
+{#if data.chats.everything.length}
 	<section aria-label="Chatgroups">
 		<h2 class="label">Chatgroups</h2>
-		{#each data.chats.chatgroups as g (g.id)}
-			<div class="card cg" aria-label={g.name} role="group">
-				<div class="cg-head">
-					{#if renaming === g.id}
-						<form method="POST" action="?/renameChatgroup" class="row" use:enhance={() => async ({ update }) => { renaming = null; await update(); }}>
-							<input type="hidden" name="chatgroup" value={g.id} />
-							<input name="name" value={g.name} maxlength="40" aria-label="Chatgroup name" />
-							<button class="btn secondary small">Save</button>
-						</form>
-					{:else}
-						<h3>{g.name} <span class="muted">· {g.chats.length}</span></h3>
-						<div class="row">
-							<button class="link" onclick={() => (everyoneIn = everyoneIn === g.id ? null : g.id)}>Message everyone in {g.name}</button>
-							<button class="link" onclick={() => (renaming = g.id)}>Rename</button>
-							<form method="POST" action="?/deleteChatgroup" use:enhance><input type="hidden" name="chatgroup" value={g.id} /><button class="link danger">Delete</button></form>
-						</div>
-					{/if}
-				</div>
-				{#if everyoneIn === g.id}
-					<div class="everyone">
-						<Composer action="?/everyone" hidden={{ chatgroup: g.id }} label={`Message everyone in ${g.name}`} placeholder={`Message everyone in ${g.name}…`} sendLabel={`Send to everyone in ${g.name}`} />
-						<p class="muted">{g.chats.some((c) => c.kind === 'group') ? 'Each chat gets it as its own message. People in 1:1 chats don’t see who else got it; a group chat gets it once, for the whole group.' : 'Each person gets this as a separate message in their own chat with you.'}</p>
-					</div>
+		<!-- Favorites is the first chatgroup, open from the start, longest threads first (as in the prototype) -->
+		<div class="card cg" aria-label="Favorites" role="group" data-chatgroup="favorites">
+			<details open>
+				{@render cardHead('⭐', 'Favorites', data.chats.favorites, 'longest')}
+				{#if data.chats.favorites.length}
+					<ul class="list">{#each data.chats.favorites as c (c.id)}{@render chatRow(c)}{/each}</ul>
+				{:else}
+					<p class="muted small pad">Tap ⋯ on a chat and choose ☆ Add to Favorites.</p>
 				{/if}
-				<ul class="list">{#each g.chats as c (c.id)}{@render chatRow(c)}{/each}</ul>
+			</details>
+		</div>
+		{#each data.chats.chatgroups as g (g.id)}
+			<div class="card cg" aria-label={g.name} role="group" data-chatgroup={g.name}>
+				<details>
+					{@render cardHead('📁', g.name, g.chats, 'newest')}
+					<div class="cg-actions">
+						{#if renaming === g.id}
+							<form method="POST" action="?/renameChatgroup" class="row" use:enhance={() => async ({ update }) => { renaming = null; await update(); }}>
+								<input type="hidden" name="chatgroup" value={g.id} />
+								<input name="name" value={g.name} maxlength="40" aria-label="Chatgroup name" />
+								<button class="btn secondary small">Save</button>
+							</form>
+						{:else}
+							<div class="row">
+								<button class="link" onclick={() => (everyoneIn = everyoneIn === g.id ? null : g.id)}>Message everyone in {g.name}</button>
+								<button class="link" onclick={() => (renaming = g.id)}>Rename</button>
+								<form method="POST" action="?/deleteChatgroup" use:enhance><input type="hidden" name="chatgroup" value={g.id} /><button class="link danger">Delete</button></form>
+							</div>
+						{/if}
+						{#if everyoneIn === g.id}
+							<div class="everyone">
+								<Composer action="?/everyone" hidden={{ chatgroup: g.id }} label={`Message everyone in ${g.name}`} placeholder={`Message everyone in ${g.name}…`} sendLabel={`Send to everyone in ${g.name}`} />
+								<p class="muted">{g.chats.some((c) => c.kind === 'group') ? 'Each chat gets it as its own message. People in 1:1 chats don’t see who else got it; a group chat gets it once, for the whole group.' : 'Each person gets this as a separate message in their own chat with you.'}</p>
+							</div>
+						{/if}
+					</div>
+					{#if g.chats.length}
+						<ul class="list">{#each g.chats as c (c.id)}{@render chatRow(c)}{/each}</ul>
+					{:else}
+						<p class="muted small pad">Tap ⋯ on a chat and choose “Move to {g.name}” to move it here.</p>
+					{/if}
+				</details>
 			</div>
 		{/each}
 	</section>
@@ -173,9 +194,19 @@
 	.link { background: none; border: none; color: var(--teal-dk); font: 800 0.85rem var(--font); cursor: pointer; padding: 6px 8px; text-align: left; }
 	.menu .link { width: 100%; }
 	.danger { color: var(--red); }
-	.cg-head { display: flex; flex-direction: column; gap: 4px; }
-	.cg h3 { margin: 0; font-size: 1rem; }
-	.everyone { margin-top: 8px; }
+	.cg { padding: 0; margin-bottom: 8px; }
+	.cg-sum { list-style: none; display: flex; align-items: center; gap: 12px; padding: 10px 12px; cursor: pointer; }
+	.cg-sum::-webkit-details-marker { display: none; }
+	.cg-icon { width: 38px; height: 38px; border-radius: 10px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 1.1rem; background: var(--teal-bg); }
+	.cg-icon.fav { background: #fef3c7; }
+	.cg-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+	.cg-name { font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.chev { color: var(--text-soft); font-weight: 900; transition: transform 0.15s; }
+	details[open] > .cg-sum .chev { transform: rotate(180deg); }
+	.cg details[open] > .cg-sum { border-bottom: 1px solid var(--border); }
+	.cg-actions { padding: 4px 6px 0; }
+	.small { font-size: 0.78rem; }
+	.everyone { margin: 4px 8px 8px; }
 	.pick { padding: 10px; }
 	.pad { padding: 10px 14px; }
 	.empty p { margin: 0 0 4px; }
