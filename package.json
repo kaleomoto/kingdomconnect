@@ -1,0 +1,44 @@
+{
+  "name": "kingdom-connect",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Kingdom Connect \u2014 the Body of Christ, connected. SvelteKit app with a Postgres ledger and TRUc on BNB Smart Chain.",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build",
+    "preview": "vite preview",
+    "contracts:compile": "node scripts/compile-contracts.mjs",
+    "contracts:test": "node --test test/contracts.test.mjs",
+    "chain:local": "hardhat node",
+    "chain:deploy": "node scripts/deploy-contracts.mjs",
+    "test:unit": "node --test test/ledger.test.mjs",
+    "test:spec": "cucumber-js; node scripts/spec-report.mjs",
+    "test": "npm run test:unit && npm run test:spec",
+    "test:e2e": "node test/e2e.mjs"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "devDependencies": {
+    "@cucumber/cucumber": "^13.3.0",
+    "@sveltejs/adapter-vercel": "^7.0.5",
+    "@sveltejs/kit": "^3.5.2",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "hardhat": "^3.25.0",
+    "playwright": "^1.65.2",
+    "solc": "0.8.30",
+    "svelte": "^5.60.2",
+    "vite": "^8.4.2"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@openzeppelin/contracts": "^5.6.1",
+    "ethers": "^6.17.0",
+    "pg": "^8.23.1"
+  },
+  "imports": {
+    "#lib/*": "./src/lib/*"
+  }
+}

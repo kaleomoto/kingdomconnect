@@ -1,0 +1,7 @@
+{
+	"crons": [
+		{ "path": "/api/cron/daily-grants", "schedule": "5 10 * * *" },
+		{ "path": "/api/cron/ledger", "schedule": "35 12 * * *" },
+		{ "path": "/api/cron/chain", "schedule": "*/5 * * * *" }
+	]
+}

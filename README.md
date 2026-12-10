@@ -1,0 +1,154 @@
+# Kingdom Connect
+
+A faith community exchange: members offer what they have, ask for what they need, and give with TRUcoin.
+This is the SvelteKit rebuild of the prototype, built from the Gherkin spec in `features/`.
+
+This branch (`sveltekit-foundation`) is the foundation: a real server, a real Postgres database, a
+double-entry ledger, and TRUc contracts on BNB Smart Chain. On top of it are sign-up and sign-in, the
+feed with posts and loves, and the wallet with sending, history, TRUc withdrawals and deposits. Other
+features come next, file by file from the spec.
+
+## Quick start
+
+```sh
+npm install
+npm run dev            # http://localhost:5173
+```
+
+With no `DATABASE_URL`, the app runs PGlite: real Postgres compiled to WebAssembly, stored in
+`./.data/pglite`. Nothing else to install. Delete `.data/` to start over.
+
+## Checks
+
+| Command | What it checks |
+|---|---|
+| `npm run test:unit` | Ledger rules on a fresh in-memory Postgres (11 tests) |
+| `npm run contracts:test` | The TRUc and LedgerAnchor contracts and the bridge, on a local Hardhat chain (9 tests) |
+| `npm run test:spec` | The whole Gherkin spec with Cucumber; writes `reports/spec-status.md` |
+| `npm run test:e2e` | A browser walk-through of the screens, against a running `npm run dev` |
+| `npm run build` | Production build for Vercel |
+
+The browser checks need Chromium for Playwright (`npx playwright install chromium`), or set
+`PLAYWRIGHT_CHROMIUM_PATH` to a Chromium that's already installed.
+
+### How the Gherkin spec runs
+
+`features/` is a copy of the spec. Cucumber runs every scenario, 1,463 once outlines are expanded:
+
+- **Passes**: every step ran against the app and held.
+- **Pending**: a step reached a feature the app doesn't have yet, such as groups or the Supporting list.
+- **Undefined**: nobody has written the step code yet. Most of the spec is here for now.
+- **Failed**: the app broke a rule. Only this fails the run.
+
+Step code lives in `features/step_definitions/`. Each scenario gets its own fresh database, cloned
+from a migrated template in about 0.2 seconds. Sign-up (file 01) runs in a real browser against the
+SvelteKit app, which Cucumber starts in its own process. The ledger and server files (13, 29, 30)
+call the server's own functions. The chain file (31) deploys fresh contracts for each scenario on a
+local Hardhat chain.
+
+To build a feature: pick its feature file, write the steps, run `npm run test:spec`, and build until
+they pass.
+
+## How it's put together
+
+```
+src/lib/units.js              Token units, caps, parsing and formatting (TRUgv, TRUtyu/TRUtys, TRUcys)
+src/lib/wordfilter.js         The word filter, shared by the browser and the server
+src/lib/server/db.js          One database interface: Postgres pool (Supabase) or PGlite
+src/lib/server/ledger.js      The double-entry ledger: postTransaction, balances, history, hash chain
+src/lib/server/money.js       Sending, daily grants, church and business withdrawals
+src/lib/server/accounts.js    Sign-up, sign-in, sessions, .tru names, churches, businesses and roles
+src/lib/server/posts.js       Posts, the feed and loves
+src/lib/server/checks.js      Nightly checks; a failure alerts admins and pauses TRUc withdrawals
+src/lib/server/chain/         The bridge to BNB Smart Chain: withdrawals, deposits, fingerprints
+src/routes/                   Pages, form actions and the scheduled-job endpoints
+db/migrations/                The database schema (applied automatically at start-up)
+contracts/                    TRUc.sol, LedgerAnchor.sol and their compiled artifacts
+features/                     The Gherkin spec and its step code
+```
+
+### The ledger
+
+- Every wallet is an account in the ledger, one per owner per token. Members have TRUg, TRUt and TRUc
+  wallets plus Earned TRUgv. Churches and businesses have TRUg, TRUt and TRUc. The system wallets are
+  Mint, Jubilee Supply, Storefront Escrow, Ad Budget Escrow and Bridge.
+- Money only moves in transactions whose entries add up to zero for each token. The database checks
+  this itself.
+- The ledger only grows. Updates, deletes and truncates are refused by the database, even for an admin.
+- All money moves through `postTransaction`. It checks the amounts, locks the wallets in a fixed
+  order, refuses overdrafts and amounts past a token's cap, and writes the entries, balances and hash
+  in one database transaction. Each request can carry a key so a repeated request pays only once.
+- Amounts are whole numbers of each token's smallest unit, stored as `numeric(40,0)`. The TRUc cap is
+  2.1 × 10¹⁹ TRUcys, which is more than a 64-bit number holds. Amounts travel as text, never as
+  floating-point numbers.
+- Each transaction stores its SHA-256 hash and the hash of the one before it. The newest hash is
+  posted to the LedgerAnchor contract.
+- Row level security is on for every table with no policies. A browser or phone that reached the
+  database directly could read or write nothing; only the server can.
+
+### TRUc on BNB Smart Chain
+
+TRUc is an open BEP-20 token, capped at 21,000,000 with 12 decimals, so one on-chain unit is one
+TRUcys. Only the stewards' multi-signature wallet can issue it. Day-to-day balances live in the
+ledger, and every TRUc in the ledger is backed by a TRUc on chain held in Kingdom Connect's custody:
+the bridge wallet plus members' deposit addresses.
+
+- **Withdrawing**: the ledger moves the TRUc from the member to the Bridge wallet, then the bridge
+  wallet sends them on chain. If the send fails, a new transaction returns them. Withdrawals over
+  `WITHDRAW_REVIEW_LIMIT_TRUC` wait for a Kingdom Connect admin.
+- **Depositing**: each verified member gets their own deposit address, derived from an extended
+  public key (`DEPOSIT_XPUB`), so the server never holds those private keys. A rescan credits each
+  transfer once, after `DEPOSIT_CONFIRMATIONS` blocks. A provider's webhook can trigger a rescan, but
+  it never says how much to credit.
+- **Agreement**: the nightly check confirms that TRUc's total supply equals the TRUc issued in the
+  ledger, and that the TRUc in custody equal the total supply minus the Bridge wallet's balance. If
+  either check fails, admins are alerted in the audit log and withdrawals pause until a later check
+  passes.
+
+Signing keys: locally, the Hardhat test accounts sign. On the testnet you may set
+`DEV_BRIDGE_PRIVATE_KEY` and `DEV_ANCHOR_PRIVATE_KEY` in your own `.env`, never in the repo. For the
+live app, replace `signerFor` in `src/lib/server/chain/bridge.js` with your key management service's
+signer, so private keys never sit in the app's settings.
+
+## Running with a local chain
+
+```sh
+npm run chain:local                     # terminal 1: Hardhat chain on :8545
+npm run contracts:compile
+CHAIN_RPC_URL=http://127.0.0.1:8545 npm run chain:deploy   # prints .env lines to copy
+npm run dev                             # terminal 2, with those lines in .env
+```
+
+On the local chain, the deploy script issues 7,000,000 TRUc into custody to back the Jubilee Supply's
+genesis. For the testnet, set `DEPLOYER_PRIVATE_KEY`, `STEWARDS_MULTISIG`, `BRIDGE_ADDRESS` and
+`ANCHOR_ADDRESS`, then issue the genesis TRUc from the stewards' wallet.
+
+## Deploying: Vercel and Supabase
+
+1. Create a Supabase project. Put its pooled Postgres connection string (from the project's Connect
+   panel) in `DATABASE_URL`. Migrations run when the server starts.
+2. Import the repo into Vercel. It uses `@sveltejs/adapter-vercel`. Set the variables from
+   `.env.example` in Vercel's project settings, including a long random `CRON_SECRET`.
+3. `vercel.json` schedules three jobs: daily grants, the nightly checks, and the chain job every
+   5 minutes. Vercel calls them with `CRON_SECRET`. On Vercel's free Hobby plan, cron jobs can only
+   run once a day, so the 5-minute chain job needs the Pro plan or another scheduler. Check
+   Vercel's current limits.
+
+## What's built, and what's next
+
+Built: accounts, sessions and .tru names shared by people, churches and businesses; church and
+business roles (admin, moderator, treasurer), with treasurers able to withdraw and send; the feed with
+posts and loves; the wallet with sending, history, daily grants, TRUc withdrawals and deposits; the
+ledger, its nightly checks and its fingerprints on chain; the scheduled jobs.
+
+Next, roughly in spec order: profiles and Supporting (02), comments and sharing (04), churches' and
+businesses' pages (09, 10), groups (28), the word filter's blocking rules (23), the Jubilee Supply's
+account connection and exchange (15), buying credits (14), and the admin panel (25). One housekeeping item: SvelteKit 3 deprecates `$env/dynamic/private`, so the
+environment variables should move to its new `src/env.js` definitions.
+
+Open decisions from the spec: who pays BNB network fees on withdrawals; whether TRUt becomes an open
+token; the review limit for large withdrawals; and how ID verification works (file 17).
+
+## License
+
+MIT. See `LICENSE`.

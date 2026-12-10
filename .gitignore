@@ -1,0 +1,15 @@
+node_modules/
+.svelte-kit/
+build/
+.vercel/
+.data/
+.env
+.env.*
+!.env.example
+contracts/artifacts/cache/
+test-results/
+*.log
+reports/
+/artifacts/
+/cache/
+contracts/deployments/31337.json

@@ -1,0 +1,23 @@
+import { fail, redirect } from '@sveltejs/kit';
+import { signUp, AccountError } from '#lib/server/accounts.js';
+import { setSessionCookie } from '#lib/server/session.js';
+
+export function load({ locals }) {
+	if (locals.user) redirect(303, '/feed');
+}
+
+/** @type {import('./$types').Actions} */
+export const actions = {
+	default: async ({ request, locals, cookies, url }) => {
+		const f = await request.formData();
+		const values = { name: String(f.get('name') || ''), handle: String(f.get('handle') || ''), email: String(f.get('email') || '') };
+		try {
+			const { token } = await signUp(locals.db, { ...values, password: String(f.get('password') || '') });
+			setSessionCookie(cookies, token, url);
+		} catch (e) {
+			if (e instanceof AccountError) return fail(400, { ...values, error: e.message, field: e.field });
+			throw e;
+		}
+		redirect(303, '/feed');
+	}
+};
