@@ -128,7 +128,10 @@ When(/^I open his (offers|needs) section$/, async function (list) {
 });
 Then(/^the "([^"]+)" row offers the action "([^"]+)"$/, async function (item, action) {
 	const row = this._page.locator('[data-profile-item]').filter({ hasText: item });
-	await row.getByRole('button', { name: action, exact: true }).waitFor();
+	// The action opens a Connect chat with them
+	const link = row.getByRole('link', { name: action, exact: true });
+	await link.waitFor();
+	assert.equal(await link.getAttribute('href'), `/connect/to/${this.them.handle}`);
 });
 
 // ── Editing ──
