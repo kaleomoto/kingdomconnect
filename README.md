@@ -194,10 +194,12 @@ docs) or a fixed `BNB_USD_PRICE` on the testnet. Then issue the genesis TRUc fro
 2. Import the repo into Vercel. It uses `@sveltejs/adapter-vercel`. Set the variables from
    `.env.example` in Vercel's project settings, including a long random `CRON_SECRET`. The server
    reads its settings through `src/env.js`; a setting that isn't listed there doesn't reach the app.
-3. `vercel.json` schedules three jobs: daily grants, the nightly checks, and the chain job every
-   5 minutes. Vercel calls them with `CRON_SECRET`. On Vercel's free Hobby plan, cron jobs can only
-   run once a day, so the 5-minute chain job needs the Pro plan or another scheduler. Check
-   Vercel's current limits.
+3. `vercel.json` schedules three daily jobs: daily grants, the nightly checks, and the chain job
+   (post the ledger's fingerprint, catch missed deposits, retry pending withdrawals). Vercel calls
+   them with `CRON_SECRET`. Daily is the most Vercel's free Hobby plan allows. Withdrawals go out
+   right away and deposit notices trigger their own rescan, so daily is fine to start. Once TRUc
+   goes live, run the chain job more often: change its schedule to `*/5 * * * *` on the Pro plan,
+   or call `/api/cron/chain` from another scheduler.
 
 ## What's built, and what's next
 
