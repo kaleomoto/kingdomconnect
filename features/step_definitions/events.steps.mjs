@@ -210,7 +210,7 @@ When(/^I create a project "([^"]+)" with a funding goal of ([\d,]+) (TRUgv|TRUga
 	await form.getByLabel('Project title').fill(title);
 	await form.getByLabel('Funding goal').fill(goal);
 	await form.getByLabel('Currency').selectOption(currency);
-	await form.getByLabel('Project description').fill('Tools and a roof for the whole neighborhood');
+	await form.getByLabel('Share with the community').fill('Tools and a roof for the whole neighborhood');
 	await form.getByRole('button', { name: 'Post', exact: true }).click();
 	await card(page, title).waitFor();
 	this.project = { title, goal, currency };
@@ -344,8 +344,7 @@ Then('the backing is recorded on the chain as project funding', async function (
 	assert.equal((await verifyHashChain(this._db)).ok, true);
 });
 
-When('I open {string}', async function (button) {
-	assert.equal(button, 'Back This Project');
+When('I open "Back This Project"', async function () {
 	await openBack(this);
 });
 Then(/^I can give with (.+)$/, async function (list) {
@@ -382,8 +381,7 @@ Then('the project shows as funded', async function () {
 	assert.equal((await totals(this)).totals.funded, true);
 });
 
-When('I open {string} on a project the church posted', async function (button) {
-	assert.equal(button, 'Back This Project');
+When('I open "Back This Project" on a project the church posted', async function () {
 	await postProject(this, { org: this.church, title: 'Fellowship hall chairs' });
 	await openBack(this);
 });

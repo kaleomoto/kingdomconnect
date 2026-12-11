@@ -114,7 +114,7 @@
 			<p class="counts" data-goal-counts>{countsLine(pr.currency)}</p>
 		</fieldset>
 	{/if}
-	<textarea id="content" name="content" bind:value={content} maxlength="5000" aria-label={type === 'event' ? 'Event details' : type === 'project' ? 'Project description' : undefined}
+	<textarea id="content" name="content" bind:value={content} maxlength="5000"
 		placeholder={type === 'event' ? 'Tell people what to expect, what to bring, who it’s for…' : type === 'project' ? 'Describe your project, who it helps, and how funds will be used…' : "What's on your heart?"}></textarea>
 	{#if content && !clean}<p class="error" role="alert" data-filter-note>Please reword that — Kingdom Connect doesn't allow profanity or slurs.</p>{/if}
 

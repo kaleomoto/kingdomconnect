@@ -46,6 +46,16 @@ When(/^I create a "(\w+)" post saying "([^"]+)"$/, async function (type, text) {
 	const page = await openAs(this, '/feed');
 	const form = compose(page);
 	await form.getByRole('radio', { name: TYPE_LABEL[type] }).click();
+	// Events and projects also need their details (file 05)
+	if (type === 'event') {
+		await form.getByLabel('Event title').fill('Youth night');
+		await form.getByLabel('Date').fill('2026-12-18');
+		await form.getByLabel('Start time').fill('6:00 PM');
+	}
+	if (type === 'project') {
+		await form.getByLabel('Project title').fill('Church van');
+		await form.getByLabel('Funding goal').fill('50000');
+	}
 	await form.getByLabel('Share with the community').fill(text);
 	await form.getByRole('button', { name: 'Post', exact: true }).click();
 	await card(page, text).waitFor();
@@ -262,7 +272,8 @@ const FILTER_TYPE = { event: 'event', project: 'project', offer: 'offer', need: 
 When('I filter the feed by {string}', async function (label) {
 	const db = await this.db();
 	const rachel = await this.person('Rachel');
-	for (const type of ['post', 'offer', 'need', 'testimony', 'event', 'project']) await createPost(db, { actorId: rachel.id, type, content: `Rachel's ${type} post` });
+	for (const type of ['post', 'offer', 'need', 'testimony', 'event', 'project']) await createPost(db, { actorId: rachel.id, type, content: `Rachel's ${type} post`,
+		event: { title: 'Picnic', date: '2026-12-18', start: '1:00 PM' }, project: { title: 'Van', goal: '1000', currency: 'TRUgv' } });
 	const met = await createPost(db, { actorId: rachel.id, type: 'need', content: "Rachel's need that was met" });
 	await markFulfilled(db, { postId: met.id, actorId: rachel.id });
 	const page = await openAs(this, '/feed');
