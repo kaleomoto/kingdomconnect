@@ -146,11 +146,11 @@ export async function recentRecipients(db, meId, limit = 8) {
 		 ), recent as (
 		   select type, id, max(at) as at from (select * from talked union all select * from paid) x group by 1, 2
 		 )
-		 select r.type, r.id, r.at, h.handle, coalesce(a.display_name, o.name) as name
+		 select r.type, r.id, r.at, h.handle, coalesce(a.display_name, o.name) as name, coalesce(a.wallet_address, o.wallet_address) as address, a.photo_version
 		 from recent r join handles h on h.owner_type = r.type and h.owner_id = r.id
 		 left join accounts a on r.type = 'person' and a.id = r.id and a.deleted_at is null
 		 left join organizations o on r.type <> 'person' and o.id = r.id and o.deleted_at is null
 		 where coalesce(a.display_name, o.name) is not null
 		 order by r.at desc limit $2`, [meId, limit]);
-	return rows.map((r) => ({ type: r.type, id: r.id, name: r.name, handle: r.handle, at: new Date(r.at).toISOString() }));
+	return rows.map((r) => ({ type: r.type, id: r.id, name: r.name, handle: r.handle, address: r.address, photo: r.photo_version > 0 ? `/photo/${r.id}?v=${r.photo_version}` : null, at: new Date(r.at).toISOString() }));
 }

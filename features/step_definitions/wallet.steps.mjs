@@ -31,7 +31,8 @@ Then('TRUg is shown in magenta, TRUt in cyan and TRUc in yellow', async function
 	for (const [token, name] of [['TRUG', 'magenta'], ['TRUT', 'cyan'], ['TRUC', 'yellow']]) {
 		const card = page.locator(`[data-bal="${token}"]`);
 		assert.equal(await card.getAttribute('data-coin-color'), name);
-		assert.equal(await card.evaluate((el) => getComputedStyle(el).borderTopColor), rgb(COIN_COLORS[token].color), `${token} is ${name}`);
+		assert.equal(await card.locator('.wl').evaluate((el) => getComputedStyle(el).color), rgb(COIN_COLORS[token].light), `${token} is ${name}`);
+		assert.equal(await card.locator('svg.coin circle').getAttribute('fill'), COIN_COLORS[token].color);
 	}
 });
 
@@ -40,16 +41,15 @@ When('I open my wallet', async function () {
 });
 Then('a currency key sheet explains TRUgac, TRUgv, TRUtyu, TRUtys, TRUcys and TRUcyu', async function () {
 	const page = this._page;
-	await page.getByRole('button', { name: 'Currency key' }).click();
-	const sheet = page.getByRole('dialog', { name: 'Currency key' });
+	const sheet = page.getByRole('region', { name: 'Currency key' });
 	await sheet.waitFor();
 	assert.deepEqual(await sheet.locator('[data-unit]').evaluateAll((els) => els.map((e) => e.dataset.unit)), ['TRUgac', 'TRUgv', 'TRUtyu', 'TRUtys', 'TRUcys', 'TRUcyu']);
 	for (const u of CURRENCY_KEY) {
 		const row = sheet.locator(`[data-unit="${u.sym}"]`);
 		assert.match(await row.innerText(), new RegExp(`${u.full}[\\s\\S]*1 ${u.sym} = ${u.value.replace(/\./g, '\\.')}`));
 	}
-	await sheet.getByRole('button', { name: 'Done' }).click();
-	await sheet.waitFor({ state: 'detached' });
+	// Each coin's circulation against its cap
+	for (const t of ['TRUG', 'TRUT', 'TRUC']) await sheet.locator(`[data-circulation="${t}"]`).getByText('% circulating').waitFor();
 });
 
 Then('the unit for the key {string} is shown as {string}, never {string}', async function (key, right, wrong) {
@@ -92,6 +92,7 @@ When('someone sends me TRUg, TRUt or TRUc to {string}', async function (address)
 	await send(db, { actorId: marcus.id, toHandle: address, token: 'TRUT', amount: 2_500_000n });
 	await send(db, { actorId: marcus.id, toHandle: address, token: 'TRUC', amount: 30n });
 	const page = await openAs(this, '/wallet', marcus);
+	await page.getByRole('button', { name: 'Send TRUg' }).click();
 	const form = page.locator('form#send');
 	await form.getByLabel('To', { exact: true }).fill(address);
 	await form.getByLabel(/^Amount/).fill('25');
@@ -199,7 +200,7 @@ When('I print or download my statement', async function () {
 	await this.setBalance({ type: 'person', id: rachel.id }, 'TRUT', 5_000_000n);
 	await send(db, { actorId: rachel.id, toHandle: this.me.handle, token: 'TRUT', amount: 1_500_000n });
 	const page = await openAs(this, '/wallet');
-	await page.getByRole('link', { name: '🖨 Print statement' }).click();
+	await page.getByRole('link', { name: /Print statement/ }).click();
 	await page.waitForURL('**/wallet/statement');
 	await page.locator('[data-statement]').waitFor();
 	const res = await page.request.get('/wallet/statement.csv');

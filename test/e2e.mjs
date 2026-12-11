@@ -20,7 +20,7 @@ const step = async (name, fn) => {
 };
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true }); };
 const go = async (page, path) => { await page.goto(`${BASE}${path}`); await page.waitForSelector('html[data-ready]'); };
-const balance = async (page, token) => (await page.locator(`[data-bal="${token}"] strong`).innerText()).trim();
+const balance = async (page, token) => (await page.locator(`[data-bal="${token}"]`).getAttribute('data-entry')).trim();
 
 async function signUp(page, name, email) {
 	await go(page, '/signup');
@@ -113,6 +113,7 @@ await step('Bob’s wallet shows 10 − 5 = 5 TRUgv and the love in history', as
 	await b.waitForURL(/\/wallet$/);
 	assert.equal(await balance(b, 'TRUG'), '5 TRUgv');
 	await b.locator('[data-tx]').filter({ hasText: 'Love' }).filter({ hasText: '−5 TRUgv' }).waitFor();
+	await b.getByRole('button', { name: 'Send TRUg' }).click();
 });
 
 await step('sending more than the balance is refused', async () => {

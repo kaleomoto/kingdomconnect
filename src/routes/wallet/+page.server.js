@@ -4,7 +4,7 @@ import { balancesFor, historyFor, LedgerError } from '#lib/server/ledger.js';
 import { send, moneyMessage, amountMessage, depositEarned, recentRecipients } from '#lib/server/money.js';
 import { blockedKeys } from '#lib/server/safety.js';
 import { baseAddress } from '#lib/server/search.js';
-import { parseEntry } from '#lib/units.js';
+import { CAPS, parseEntry } from '#lib/units.js';
 import { pledgesFor } from '#lib/server/events.js';
 import { pledgeNote } from '#lib/projects.js';
 import { chainConfig, depositAddressFor, listWithdrawals } from '#lib/server/chain/bridge.js';
@@ -26,6 +26,8 @@ export async function load({ locals, url }) {
 	const { wallet_address: address } = (await locals.db.query(`select wallet_address from accounts where id = $1`, [locals.user.id])).rows[0];
 	return {
 		address, recents,
+		circulation: await circulation(locals.db),
+		adsToday: await adsToday(locals.db, b.TRUG.earned.walletId),
 		balances: {
 			TRUG: b.TRUG.main.amount, EARNED: b.TRUG.earned.amount, TRUT: b.TRUT.main.amount, TRUC: b.TRUC.main.amount
 		},
@@ -54,6 +56,25 @@ async function withPledges(db, accountId, history) {
 	}));
 	if (!pledges.length) return history;
 	return [...history, ...pledges].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0)).slice(0, 50);
+}
+
+/** How much of each coin exists so far, against its cap (the Mint's wallets have paid it all out) */
+async function circulation(db) {
+	const { rows } = await db.query(`select w.token, b.amount from wallets w join balances b on b.wallet_id = w.id where w.owner_type = 'system' and w.kind = 'mint'`);
+	return Object.fromEntries(['TRUG', 'TRUT', 'TRUC'].map((t) => {
+		const minted = -BigInt(rows.find((r) => r.token === t)?.amount ?? 0);
+		return [t, { minted: minted.toString(), cap: CAPS[t].toString(), pct: Number((minted * 100_000_000n) / CAPS[t]) / 1_000_000 }];
+	}));
+}
+
+/** Today's ad earnings and how many ads paid in the last hour, for the Earned card */
+async function adsToday(db, earnedWalletId) {
+	const { rows } = await db.query(
+		`select coalesce(sum(e.amount) filter (where t.created_at >= date_trunc('day', now())), 0)::text as today,
+		        count(*) filter (where t.created_at >= now() - interval '1 hour')::int as hour
+		 from ledger_entries e join ledger_tx t on t.seq = e.tx_seq
+		 where e.wallet_id = $1 and t.type = 'ad_earnings' and e.amount > 0`, [earnedWalletId]);
+	return { today: rows[0].today, hour: rows[0].hour };
 }
 
 /** Show a ?to= handle the way people type it: @name.tru */

@@ -1,24 +1,59 @@
+<!-- 💰 Wallet: My Wallets, laid out as in the prototype — the TRUg and Earned cards, the TRUt and TRUc cards,
+     the currency key with each coin's circulation, and the history. Send opens a dark sheet (files 01, 13). -->
 <script>
 	import { enhance } from '$app/forms';
+	import { page } from '$app/state';
 	import { untrack } from 'svelte';
-	import { COIN_COLORS, CURRENCY_KEY, TOKEN_NAME, addressFor, formatEntry, formatLarge, formatTruc } from '#lib/units.js';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import {
+		AD_EARN_DAILY_TRUGV, AD_EARN_HOURLY_ADS, COIN_COLORS, CURRENCY_KEY, TOKEN_NAME, addressFor,
+		formatCoin, formatEntry, formatTruc, formatTrugac, formatTrutyu, groupDigits
+	} from '#lib/units.js';
 	import { txTitle } from '#lib/tx-labels.js';
 	let { data, form } = $props();
+
+	// ── The Send sheet ──
 	let token = $state(untrack(() => form?.token ?? data.token ?? 'TRUG'));
+	let to = $state(untrack(() => form?.to ?? data.to));
+	const startsOpen = () => !!(data.to || data.token || form?.action === 'send' || page.url.hash === '#send');
+	let sendOpen = $state(untrack(startsOpen));
+	// A link like /wallet?to=marcus&token=TRUT fills the sheet in and opens it, also from inside the app
+	$effect(() => {
+		to = form?.to ?? data.to;
+		if (data.token && !form) token = data.token;
+		if (data.to || data.token || form?.action === 'send') sendOpen = true;
+	});
 	let busy = $state(false);
 	const key = () => (globalThis.crypto?.randomUUID?.() ?? String(Math.random()));
 	let sendKey = $state(key());
 	const tokenOpts = [['TRUG', 'TRUgv'], ['TRUT', 'TRUtyu'], ['TRUC', 'TRUcys']];
-	const title = txTitle;
-	let keyOpen = $state(false);
-	let to = $state(untrack(() => form?.to ?? data.to));
-	// A link like /wallet?to=marcus&token=TRUT fills the form in, also when it opens from inside the app
-	$effect(() => { to = form?.to ?? data.to; if (data.token && !form) token = data.token; });
-	/** Pick someone from the list: fill in To and move on to the amount */
+	const openSend = (t) => { token = t; sendOpen = true; };
 	const pick = (r) => { to = `@${r.handle}.tru`; document.getElementById('amount')?.focus(); };
-	const note = (h) => (h.memo && !['Daily grant', 'Genesis'].includes(h.memo) && !h.memo.startsWith('Daily grants') ? h.memo : '');
+	const focusOnOpen = (node) => { node.querySelector(to ? '#amount' : '#to')?.focus(); };
+
+	// ── Figures ──
+	const credits = $derived(!data.user.idVerified || !data.user.tradingOpen);
+	const earnedPct = $derived(Math.min(100, Number((BigInt(data.adsToday.today) * 1000n) / AD_EARN_DAILY_TRUGV) / 10));
+	const CIRC = [
+		['TRUG', 'TRUg · Giftable (Magenta)', 'TRUgv', 'Cap: 21 Trillion TRUg'],
+		['TRUT', 'TRUt · Time (Cyan)', 'TRUtys', 'Cap: 21 Quadrillion TRUt'],
+		['TRUC', 'TRUc · Covenant (Yellow)', 'TRUcys', 'Cap: 21 Million TRUc']
+	];
+	const pctText = (p) => (p < 0.000001 ? '< 0.000001' : p.toFixed(6));
+	const note = (h) => (h.memo && !['Daily grant', 'Genesis'].includes(h.memo) && !h.memo.startsWith('Daily grants') && h.memo !== txTitle(h) ? h.memo : '');
 	const when = (iso) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+	const ICON = { send: '↗', love: '♥', daily_grant: '🎁', earned_deposit: '📺', ad_earnings: '📺', project_backing: '🚀', pledge: '🚀', deposit: '⬇', withdrawal: '⬆', withdrawal_return: '↩', org_withdrawal: '⬆' };
+	const SYSTEM_TX = ['daily_grant', 'genesis', 'ad_earnings', 'earned_deposit', 'test_setup'];
+	const icon = (h) => (h.type === 'send' && BigInt(h.amount) > 0n ? '↘' : ICON[h.type] || '•');
+	const grantTitle = (h) => (h.type === 'daily_grant' ? `${{ free: 'Kingdom Free', basic: 'Kingdom Pro', pro: 'Kingdom Pro+' }[data.user.plan] || 'Kingdom'} — ${h.memo?.startsWith('Daily grants') ? h.memo.toLowerCase() : 'daily grant'}` : txTitle(h));
 </script>
+
+{#snippet coin(t, size = 16)}
+	<svg class="coin" width={size} height={size} viewBox="0 0 16 16" aria-hidden="true">
+		<circle cx="8" cy="8" r="8" fill={COIN_COLORS[t].color} />
+		<path d="M4.6 5.2h6.8M8 5.2v6.2M5.9 7.6h4.2" stroke="#fff" stroke-width="1.6" stroke-linecap="round" fill="none" />
+	</svg>
+{/snippet}
 
 {#snippet txLink(hash)}
 	{#if data.chain?.explorerTx}<a class="mono" href={data.chain.explorerTx + hash} target="_blank" rel="noopener">{hash.slice(0, 10)}…</a>{:else}<span class="mono" title={hash}>{hash.slice(0, 10)}…</span>{/if}
@@ -26,84 +61,91 @@
 
 <svelte:head><title>Wallet · Kingdom Connect</title></svelte:head>
 
-<div class="head">
-	<h1>Wallet</h1>
-	<button class="btn small secondary" type="button" onclick={() => (keyOpen = true)} aria-haspopup="dialog">Currency key</button>
+<div class="crumbs">
+	<a class="back" href="/me">← Me</a>
+	<span class="crumb"><span aria-hidden="true">💰</span> Wallet</span>
 </div>
-<div class="bals">
-	{#each ['TRUG', 'TRUT', 'TRUC'] as t}
-		<div class="bal" data-bal={t} data-coin-color={COIN_COLORS[t].name} style={`--coin:${COIN_COLORS[t].color};--coin-lt:${COIN_COLORS[t].light}`}>
-			<span class="label">{TOKEN_NAME[t]}</span><strong>{formatEntry(t, data.balances[t])}</strong><span class="muted">{formatLarge(t, data.balances[t])}</span>
-		</div>
-	{/each}
-</div>
+<h1>My Wallets</h1>
 
-<section class="card earned" data-earned={data.balances.EARNED}>
-	<div>
-		<strong>Earned TRUgv from ads: {formatEntry('TRUG', data.balances.EARNED)}</strong>
-		<p class="muted">Ad earnings wait here until you deposit them into your TRUg wallet.</p>
-	</div>
-	{#if BigInt(data.balances.EARNED) > 0n}
-		<form method="POST" action="?/deposit" use:enhance>
-			<input type="hidden" name="key" value={`deposit-${data.balances.EARNED}-${data.history[0]?.seq ?? 0}`} />
-			<button class="btn small">Deposit to my TRUg wallet</button>
-		</form>
-	{/if}
-	{#if form?.action === 'deposit' && form?.deposited}<p class="ok" role="status">✓ Deposited {formatEntry('TRUG', form.deposited)} into your TRUg wallet</p>{/if}
-	{#if form?.action === 'deposit' && form?.error}<p class="error" role="alert">⚠ {form.error}</p>{/if}
-</section>
+<figure class="verse">
+	<blockquote>“Let each man give according as he has determined in his heart; not grudgingly, or under compulsion; for God loves a cheerful giver.”</blockquote>
+	<figcaption>2 Corinthians 9:7 <span>(WEB)</span></figcaption>
+</figure>
+
+{#if credits}
+	<section class="card credits" data-credits-mode>
+		<span class="lock" aria-hidden="true">🔒</span>
+		<div>
+			<strong>Credits mode · ID not verified</strong>
+			<p>You can love, boost, give, send to members and earn TRUt. Selling for dollars, the Market and the Chain open once you verify your ID, in states that allow it.</p>
+		</div>
+	</section>
+{/if}
+
+<div class="row-g">
+	<section class="wcard trug" data-bal="TRUG" data-entry={formatEntry('TRUG', data.balances.TRUG)} data-coin-color={COIN_COLORS.TRUG.name} aria-label="TRUg wallet">
+		<span class="glow" aria-hidden="true"></span>
+		<div class="wtitle">{@render coin('TRUG')}<span class="wl">TRUg WALLET</span>{#if data.user.plan !== 'free'}<span class="pro">PRO</span>{/if}</div>
+		<div class="big"><span data-coin-amount>{formatCoin(data.balances.TRUG)}</span> <span class="unit">TRUg</span></div>
+		<div class="subs">
+			<div><span class="k">TRUgac</span><span class="v hi">{formatTrugac(data.balances.TRUG)}</span></div>
+			<div><span class="k">TRUgv</span><span class="v" data-trugv>{groupDigits(BigInt(data.balances.TRUG))}</span></div>
+		</div>
+		<div class="acts">
+			<button type="button" class="wbtn ghost" aria-label="Send TRUg" onclick={() => openSend('TRUG')}>Send</button>
+		</div>
+	</section>
+
+	<section class="wcard earned" data-earned={data.balances.EARNED} aria-label="Earned TRUgv">
+		<div class="wtitle"><span aria-hidden="true">📺</span><span class="wl">EARNED</span></div>
+		<div class="big e"><span data-earned-balance>{groupDigits(BigInt(data.balances.EARNED))}</span> <span class="unit">TRUgv</span></div>
+		<div class="bar" aria-hidden="true"><span style={`width:${earnedPct}%`}></span></div>
+		<div class="small">Today {groupDigits(BigInt(data.adsToday.today))} / {groupDigits(AD_EARN_DAILY_TRUGV)}</div>
+		<div class="small dim">{data.adsToday.hour} / {AD_EARN_HOURLY_ADS} ads this hour</div>
+		<span class="grow"></span>
+		{#if BigInt(data.balances.EARNED) > 0n}
+			<form method="POST" action="?/deposit" use:enhance>
+				<input type="hidden" name="key" value={`deposit-${data.balances.EARNED}-${data.history[0]?.seq ?? 0}`} />
+				<button class="wbtn violet">Deposit to my TRUg wallet</button>
+			</form>
+		{/if}
+	</section>
+</div>
+{#if form?.action === 'deposit' && form?.deposited}<p class="ok" role="status">✓ Deposited {formatEntry('TRUG', form.deposited)} into your TRUg wallet</p>{/if}
+{#if form?.action === 'deposit' && form?.error}<p class="error" role="alert">⚠ {form.error}</p>{/if}
+<p class="explain">📺 Earned TRUgv is paid by the Jubilee Supply when you view boosted posts for 2 seconds: 50% of the ad’s bid (rounded up), for up to {AD_EARN_HOURLY_ADS} ads an hour and {groupDigits(AD_EARN_DAILY_TRUGV)} TRUgv a day. Advertisers pay the Jubilee Supply, never you, so they can’t see who earned from their ads. It can only be deposited into your TRUg wallet, where you can send it and love with it.</p>
+
+<div class="row-tc">
+	<section class="wcard trut" data-bal="TRUT" data-entry={formatEntry('TRUT', data.balances.TRUT)} data-coin-color={COIN_COLORS.TRUT.name} aria-label="TRUt wallet">
+		<div class="wtitle">{@render coin('TRUT', 14)}<span class="wl">TRUt WALLET</span></div>
+		<div class="mid"><span data-coin-amount>{formatCoin(data.balances.TRUT)}</span> <span class="unit">TRUt</span></div>
+		<div class="tiny">{formatTrutyu(data.balances.TRUT)} TRUtyu</div>
+		<button type="button" class="wbtn cyan" aria-label="Send TRUt" onclick={() => openSend('TRUT')}>Send</button>
+	</section>
+	<section class="wcard truc" data-bal="TRUC" data-entry={formatEntry('TRUC', data.balances.TRUC)} data-coin-color={COIN_COLORS.TRUC.name} aria-label="TRUc wallet">
+		<div class="wtitle">{@render coin('TRUC', 14)}<span class="wl">TRUc WALLET</span></div>
+		<div class="mid"><span data-coin-amount>{formatCoin(data.balances.TRUC)}</span> <span class="unit">TRUc</span></div>
+		<div class="tiny">{groupDigits(BigInt(data.balances.TRUC))} TRUcys</div>
+		<div class="chainname">TRUc COVENANT CHAIN</div>
+		<button type="button" class="wbtn yellow" aria-label="Send TRUc" onclick={() => openSend('TRUC')}>Send</button>
+	</section>
+</div>
 
 <section class="card address" aria-labelledby="addr-h">
-	<h2 id="addr-h">Your wallet address</h2>
+	<h2 id="addr-h" class="caps">Your wallet address</h2>
 	<p class="mono addr" data-wallet-address>{data.address}</p>
-	<p class="muted">Inside Kingdom Connect, share this address or @{data.user.handle}.tru — it takes TRUg, TRUt and TRUc. Apps outside Kingdom Connect need the address for the coin:</p>
+	<p class="muted small">Inside Kingdom Connect, share this address or @{data.user.handle}.tru — it takes TRUg, TRUt and TRUc. Apps outside Kingdom Connect need the address for the coin:</p>
 	<dl class="forms">
 		{#each ['TRUG', 'TRUT', 'TRUC'] as t}
-			<dt style={`color:${COIN_COLORS[t].color}`}>{TOKEN_NAME[t]}</dt><dd class="mono" data-address-for={TOKEN_NAME[t]}>{addressFor(t, data.address)}</dd>
+			<dt>{@render coin(t, 12)} {TOKEN_NAME[t]}</dt><dd class="mono" data-address-for={TOKEN_NAME[t]}>{addressFor(t, data.address)}</dd>
 		{/each}
 	</dl>
 </section>
 
-<form method="POST" action="?/send" class="card" id="send" aria-labelledby="send-h" use:enhance={() => { busy = true; return async ({ result, update }) => { await update({ reset: result.type === 'success' }); if (result.type === 'success') sendKey = key(); busy = false; }; }}>
-	<h2 id="send-h">Send {TOKEN_NAME[token]}</h2>
-	<input type="hidden" name="key" value={sendKey} />
-	<div class="field">
-		<label class="label" for="to">To</label>
-		<input id="to" name="to" bind:value={to} placeholder="@name.tru or wallet address" required autocomplete="off" />
-	</div>
-	{#if data.recents.length}
-		<div class="recents" role="group" aria-label="People you deal with most">
-			{#each data.recents as r (r.type + r.id)}
-				<button type="button" class="recent" data-recipient={r.handle} aria-pressed={to === `@${r.handle}.tru`} onclick={() => pick(r)}>
-					<span class="r-icon" aria-hidden="true">{r.type === 'person' ? r.name.slice(0, 1) : r.type === 'church' ? '⛪' : '🏢'}</span>
-					<span class="r-text"><strong>{r.name}</strong><span class="muted">@{r.handle}.tru</span></span>
-				</button>
-			{/each}
-		</div>
-	{/if}
-	<div class="row" role="radiogroup" aria-label="Token" style="margin-bottom:10px">
-		{#each tokenOpts as [k, l]}
-			<button type="button" class="chip" role="radio" aria-checked={token === k} onclick={() => (token = k)}>{l}</button>
-		{/each}
-	</div>
-	<input type="hidden" name="token" value={token} />
-	<div class="field">
-		<label class="label" for="amount">Amount ({tokenOpts.find((t) => t[0] === token)[1]}{token === 'TRUC' ? ', whole numbers' : ''})</label>
-		<input id="amount" name="amount" inputmode={token === 'TRUT' ? 'decimal' : 'numeric'} value={form?.amount ?? ''} required />
-	</div>
-	<div class="field">
-		<label class="label" for="memo">Note (optional)</label>
-		<input id="memo" name="memo" maxlength="140" value={form?.memo ?? ''} />
-	</div>
-	{#if form?.action === 'send' && form?.error}<p class="error" role="alert">⚠ {form.error}</p>{/if}
-	{#if form?.action === 'send' && form?.sent}<p class="ok" role="status">✓ Sent {form.sent}</p>{/if}
-	<button class="btn block" disabled={busy}>Send</button>
-</form>
-
 {#if data.chain}
 	<section class="card">
-		<h2>TRUc on {data.chain.network}</h2>
-		{#if !data.user.idVerified || !data.user.tradingOpen}
+		<h2 class="caps">TRUc on {data.chain.network}</h2>
+		{#if credits}
 			<p class="muted">You're in credits mode. Withdrawing and depositing TRUc need a verified ID in a state where trading is open.</p>
 		{:else}
 			{#if data.chain.depositAddress}
@@ -151,21 +193,37 @@
 	</section>
 {/if}
 
-<section class="card">
-	<div class="head">
-		<h2>History</h2>
-		<span class="row">
-			<a class="btn small secondary" href="/wallet/statement">🖨 Print statement</a>
-			<a class="btn small secondary" href="/wallet/statement.csv" download>⬇ Download statement</a>
-		</span>
-	</div>
+<section class="card key" aria-labelledby="key-h" data-currency-key>
+	<h2 id="key-h" class="caps">Currency key</h2>
+	<ul>
+		{#each CURRENCY_KEY as u (u.sym)}
+			<li data-unit={u.sym}>
+				<span class="sym" class:lt={['TRUgv', 'TRUtys', 'TRUcyu'].includes(u.sym)} style={`--c:${COIN_COLORS[u.token].color};--l:${COIN_COLORS[u.token].light}`}>{u.sym}</span>
+				<span class="def"><strong>{u.full}</strong><span class="mono" title={u.note}>1 {u.sym} = {u.value}</span></span>
+			</li>
+		{/each}
+	</ul>
+	{#each CIRC as [t, label, unit, cap]}
+		{@const c = data.circulation[t]}
+		<div class="circ" data-circulation={t} style={`--c:${COIN_COLORS[t].color};--l:${COIN_COLORS[t].light}`}>
+			<div class="ch"><strong>{label}</strong><span class="mono pct">{pctText(c.pct)}% circulating</span></div>
+			<div class="track"><span style={`width:${Math.max(c.pct, c.pct > 0 ? 0.3 : 0)}%`}></span></div>
+			<div class="ch"><span class="mono tiny-dark">{groupDigits(BigInt(c.minted))} {unit} minted</span><span class="capt">{cap}</span></div>
+		</div>
+	{/each}
+</section>
+
+<h2 class="hist-h">📋 Transaction History</h2>
+<div class="hist">
 	{#each data.history as h (h.seq + h.token + h.amount)}
 		<div class="tx" data-tx>
-			<div>
-				<strong>{title(h)}</strong>
+			<span class="ticon" aria-hidden="true">{icon(h)}</span>
+			<div class="tbody">
+				<strong>{grantTitle(h)}</strong>
+				{#if h.counterpartyHandle}<div class="mono who">{BigInt(h.amount) < 0n ? 'to' : 'from'} @{h.counterpartyHandle}.tru</div>{:else if h.counterparty && !SYSTEM_TX.includes(h.type)}<div class="who">{BigInt(h.amount) < 0n ? 'to' : 'from'} {h.counterparty}</div>{/if}
 				{#if note(h)}<div class="note">{note(h)}</div>{/if}
 				{#if h.chainTx}<div class="muted">BNB transaction {@render txLink(h.chainTx)}</div>{/if}
-				<div class="muted">{h.counterparty ? (BigInt(h.amount) < 0n ? 'to ' : 'from ') + h.counterparty : ''}{h.counterpartyHandle ? ` @${h.counterpartyHandle}.tru` : ''} · {when(h.at)}</div>
+				<div class="date">{when(h.at)}</div>
 			</div>
 			{#if h.external}
 				<span class="amt out" data-external>${BigInt(h.amount.replace('-', '')).toLocaleString('en-US')} USD</span>
@@ -174,67 +232,197 @@
 			{/if}
 		</div>
 	{:else}
-		<p class="muted">Nothing yet.</p>
+		<p class="muted none">No transactions yet</p>
 	{/each}
-</section>
+</div>
+<div class="stmt">
+	<a class="sbtn" href="/wallet/statement">🖨️ Print statement</a>
+	<a class="sbtn teal" href="/wallet/statement.csv" download>⬇️ Download statement</a>
+</div>
 
-{#if keyOpen}
-	<div class="scrim" role="presentation" onclick={() => (keyOpen = false)}></div>
-	<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="key-h" tabindex="-1" onkeydown={(e) => e.key === 'Escape' && (keyOpen = false)}>
-		<h2 id="key-h">Currency key</h2>
-		<p class="muted">TRUcoin comes in three coins. Each has smaller units, the way a dollar has cents.</p>
-		<ul class="key">
-			{#each CURRENCY_KEY as u (u.sym)}
-				<li data-unit={u.sym}>
-					<span class="sym" style={`--coin:${COIN_COLORS[u.token].color}`}>{u.sym}</span>
-					<span><strong>{u.full}</strong><span class="muted">1 {u.sym} = {u.value} · {u.note}</span></span>
-				</li>
-			{/each}
-		</ul>
-		<p class="muted">1 TRUg = 1,000,000 TRUgac · 1 TRUt = 1,000,000 TRUtyu · 1 TRUc = 1,000,000 TRUcyu</p>
-		<button class="btn block" type="button" onclick={() => (keyOpen = false)}>Done</button>
+{#if sendOpen}
+	<div class="scrim" role="presentation" onclick={() => (sendOpen = false)}></div>
+	<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="send-h" tabindex="-1" use:focusOnOpen
+		onkeydown={(e) => e.key === 'Escape' && (sendOpen = false)}>
+		<form method="POST" action="?/send" id="send" aria-labelledby="send-h" use:enhance={() => { busy = true; return async ({ result, update }) => { await update({ reset: result.type === 'success' }); if (result.type === 'success') sendKey = key(); busy = false; }; }}>
+			<div class="sh-head">
+				<h2 id="send-h"><span aria-hidden="true">↗</span> Send {TOKEN_NAME[token]}</h2>
+				<button type="button" class="x" aria-label="Close" onclick={() => (sendOpen = false)}>×</button>
+			</div>
+			<p class="from">Paying from <strong>My Wallet</strong></p>
+			<input type="hidden" name="key" value={sendKey} />
+			<label class="cap" for="to">To</label>
+			<input id="to" name="to" class="din" bind:value={to} placeholder="Search name, @username.tru, or wallet address" required autocomplete="off" />
+			{#if data.recents.length}
+				<div class="recents" role="group" aria-label="People you deal with most">
+					{#each data.recents as r (r.type + r.id)}
+						<button type="button" class="recent" data-recipient={r.handle} aria-pressed={to === `@${r.handle}.tru`} onclick={() => pick(r)}>
+							<Avatar name={r.name} size={34} kind={r.type} pic={r.photo} />
+							<span class="r-text">
+								<strong>{r.name}{#if r.type !== 'person'} <span class="kind {r.type}">{r.type === 'church' ? 'CHURCH' : 'BUSINESS'}</span>{/if}</strong>
+								<span class="mono">@{r.handle}.tru{#if r.address}<span class="addr2"> · {r.address}</span>{/if}</span>
+							</span>
+							{#if to === `@${r.handle}.tru`}<span class="tick" aria-hidden="true">✓</span>{/if}
+						</button>
+					{/each}
+				</div>
+			{/if}
+			<label class="cap" for="amount">Amount <span class="nocase">({tokenOpts.find((t) => t[0] === token)[1]}{token === 'TRUC' ? ', whole numbers' : ''})</span></label>
+			<div class="amtrow">
+				<input id="amount" name="amount" class="din" inputmode={token === 'TRUT' ? 'decimal' : 'numeric'} value={form?.amount ?? ''} required />
+				<div class="units" role="radiogroup" aria-label="Token">
+					{#each tokenOpts as [k, l]}
+						<button type="button" class="u" role="radio" aria-checked={token === k} style={`--c:${COIN_COLORS[k].light}`} onclick={() => (token = k)}>{l}</button>
+					{/each}
+				</div>
+			</div>
+			<input type="hidden" name="token" value={token} />
+			<label class="cap" for="memo">Note (optional)</label>
+			<input id="memo" name="memo" class="din" maxlength="140" value={form?.memo ?? ''} />
+			{#if form?.action === 'send' && form?.error}<p class="derr" role="alert">⚠ {form.error}</p>{/if}
+			{#if form?.action === 'send' && form?.sent}<p class="dok" role="status">✓ Sent {form.sent}</p>{/if}
+			<button class="go" disabled={busy}>Send<span aria-hidden="true">&nbsp;→</span></button>
+		</form>
 	</div>
 {/if}
 
 <style>
-	.head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-	.head h1, .head h2 { margin-bottom: 8px; }
-	.bal { background: color-mix(in srgb, var(--coin) 9%, #fff); border-top: 3px solid var(--coin); }
-	.bal .label { color: var(--coin); font-weight: 900; filter: brightness(0.8); }
-	.bal strong { color: color-mix(in srgb, var(--coin) 70%, #000); }
-	.earned { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
-	.earned p { margin: 2px 0 0; font-size: 0.82rem; }
-	.earned .ok, .earned .error { width: 100%; }
-	.address h2 { margin-top: 0; }
-	.forms { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; margin: 6px 0 0; font-size: 0.82rem; }
-	.forms dt { font-weight: 900; }
+	.mono, .big, .mid, .tiny, .subs, .addr, .sym, .amt, .who { font-family: 'Courier New', var(--mono); }
+	.crumbs { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+	.back { padding: 6px 14px; border-radius: 99px; border: 1px solid var(--border); background: #fff; color: var(--text); text-decoration: none; font-weight: 800; font-size: 0.85rem; }
+	.crumb { font-weight: 900; font-size: 1.05rem; }
+	h1 { font-size: 1.35rem; margin: 0 0 14px; }
+	.verse { margin: 0 0 14px; background: var(--teal-bg); border: 1px solid color-mix(in srgb, var(--teal) 45%, white); border-radius: 16px; padding: 14px 18px; text-align: center; }
+	.verse blockquote { margin: 0; font-style: italic; font-weight: 600; line-height: 1.5; }
+	.verse figcaption { margin-top: 6px; color: var(--teal-dk); font-weight: 800; font-size: 0.82rem; }
+	.verse figcaption span { color: var(--text-soft); font-weight: 600; }
+	.credits { display: flex; gap: 12px; align-items: flex-start; }
+	.credits .lock { font-size: 1.3rem; }
+	.credits p { margin: 2px 0 0; font-size: 0.86rem; line-height: 1.45; }
+
+	/* The coin cards */
+	.row-g { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 10px; margin-bottom: 8px; }
+	.row-tc { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+	.wcard { position: relative; overflow: hidden; min-width: 0; color: #fff; border-radius: 20px; padding: 16px 14px; box-shadow: 0 4px 24px rgba(0, 0, 0, 0.15); display: flex; flex-direction: column; }
+	.trug { background: linear-gradient(135deg, #2a0a1e, #4a1040); border: 1px solid #f472d044; }
+	.earned { background: linear-gradient(160deg, #1f0b35, #3b1366); border: 1px dashed rgba(196, 181, 253, 0.55); padding: 16px 12px; }
+	.trut { background: linear-gradient(135deg, #0d2b2b, #1a4a40); border: 1px solid #00e5ff55; border-radius: 16px; padding: 14px; }
+	.truc { background: linear-gradient(135deg, #2a2000, #443500); border: 1px solid #ffee5866; border-radius: 16px; padding: 14px; }
+	.glow { position: absolute; top: -20px; right: -20px; width: 100px; height: 100px; border-radius: 50%; background: #d946a80f; }
+	.wtitle { position: relative; display: flex; align-items: center; gap: 7px; margin-bottom: 6px; flex-wrap: wrap; }
+	.wl { font-weight: 900; font-size: 10px; letter-spacing: 2px; }
+	.trug .wl { color: #f472d0; }
+	.earned .wl { color: #c4b5fd; font-size: 9px; letter-spacing: 1.5px; }
+	.trut .wl { color: #00e5ff; font-size: 9px; letter-spacing: 1.5px; }
+	.truc .wl { color: #ffee58; font-size: 9px; letter-spacing: 1.5px; }
+	.pro { background: #d946a833; border: 1px solid #f472d066; border-radius: 99px; padding: 1px 7px; font-size: 9px; font-weight: 900; color: #f472d0; }
+	.coin { flex: none; }
+	.big { position: relative; font-weight: 700; font-size: 13px; overflow-wrap: anywhere; }
+	.big .unit { color: #f472d0; font-size: 10px; font-family: var(--font); font-weight: 900; }
+	.big.e { font-size: 20px; display: flex; align-items: baseline; gap: 4px; }
+	.big.e .unit { color: #c4b5fd; font-size: 9px; }
+	.subs { position: relative; display: flex; gap: 6px 14px; margin-top: 8px; flex-wrap: wrap; }
+	.subs div { display: flex; flex-direction: column; min-width: 0; }
+	.k { font-size: 9px; color: rgba(255, 255, 255, 0.4); }
+	.v { font-size: 12px; font-weight: 700; color: rgba(255, 255, 255, 0.6); overflow-wrap: anywhere; }
+	.v.hi { color: #f472d0; }
+	.acts { position: relative; display: flex; gap: 6px; margin-top: 12px; }
+	.mid { font-size: 11px; font-weight: 700; overflow-wrap: anywhere; }
+	.trut .mid .unit { color: #00e5ff; } .truc .mid .unit { color: #ffee58; }
+	.mid .unit { font-family: var(--font); font-weight: 900; font-size: 9px; }
+	.tiny { font-size: 9px; color: rgba(255, 255, 255, 0.4); margin: 1px 0 8px; }
+	.chainname { font-size: 8px; font-weight: 700; letter-spacing: 0.5px; color: #ffee5899; margin: -4px 0 6px; }
+	.bar { margin-top: 8px; height: 4px; border-radius: 99px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+	.bar span { display: block; height: 100%; background: #a78bfa; border-radius: 99px; }
+	.small { font-size: 9px; font-weight: 700; color: rgba(255, 255, 255, 0.55); margin-top: 4px; line-height: 1.35; }
+	.small.dim { color: rgba(255, 255, 255, 0.45); margin-top: 1px; }
+	.grow { flex: 1; }
+	.wbtn { border: none; border-radius: 10px; font: 900 11.5px var(--font); color: #fff; padding: 8px 6px; cursor: pointer; width: 100%; margin-top: auto; }
+	.wbtn.ghost { background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.15); flex: 1 1 56px; }
+	.wbtn.cyan { background: linear-gradient(135deg, #00bcd4, #00e5ff); border-radius: 7px; font-size: 10px; padding: 6px; }
+	.wbtn.yellow { background: linear-gradient(135deg, #f9a825, #ffee58); border-radius: 7px; font-size: 10px; padding: 6px; color: #2a2000; }
+	.wbtn.violet { margin-top: 10px; background: transparent; border: 1px solid rgba(196, 181, 253, 0.6); color: #ede9fe; padding: 8px; }
+	.explain { font-size: 0.78rem; color: var(--text-md); line-height: 1.45; margin: 0 0 12px; }
+
+	.caps { font-size: 0.82rem; font-weight: 900; letter-spacing: 1px; text-transform: uppercase; margin: 0 0 10px; }
+	.small.muted, .muted.small { color: var(--text-soft); font-size: 0.8rem; }
+	.addr { overflow-wrap: anywhere; background: var(--panel); padding: 8px 10px; border-radius: 10px; font-weight: 700; }
+	.forms { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 12px; margin: 6px 0 0; font-size: 0.8rem; align-items: center; }
+	.forms dt { font-weight: 900; display: flex; align-items: center; gap: 5px; }
 	.forms dd { margin: 0; overflow-wrap: anywhere; }
-	.recents { display: flex; gap: 6px; overflow-x: auto; margin: -2px 0 10px; padding-bottom: 2px; }
-	.recent { display: flex; align-items: center; gap: 6px; border: 1px solid var(--border); background: #fff; border-radius: 12px; padding: 6px 10px; cursor: pointer; text-align: left; flex: none; font: inherit; }
-	.recent[aria-pressed='true'] { border-color: var(--teal); background: var(--teal-bg); }
-	.r-icon { width: 28px; height: 28px; border-radius: 50%; background: var(--teal-bg); color: var(--teal-dk); display: inline-flex; align-items: center; justify-content: center; font-weight: 900; }
-	.r-text { display: flex; flex-direction: column; font-size: 0.8rem; line-height: 1.2; }
-	.scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); z-index: 30; }
-	.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 31; max-width: 640px; margin: 0 auto; background: #fff; border-radius: 18px 18px 0 0; padding: 18px 18px calc(18px + env(safe-area-inset-bottom)); max-height: 85vh; overflow-y: auto; }
-	.sheet h2 { margin-top: 0; }
-	.key { list-style: none; padding: 0; margin: 8px 0; }
-	.key li { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--border); }
-	.key li > span:last-child { display: flex; flex-direction: column; font-size: 0.85rem; }
-	.sym { font-family: var(--mono); font-weight: 800; font-size: 0.8rem; min-width: 68px; text-align: center; padding: 3px 8px; border-radius: 8px; color: color-mix(in srgb, var(--coin) 70%, #000); background: color-mix(in srgb, var(--coin) 12%, #fff); border: 1px solid color-mix(in srgb, var(--coin) 35%, #fff); }
-	.bals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 6px; }
-	.bal { border-radius: var(--radius); padding: 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-	.bal strong { font-family: var(--mono); font-size: 0.95rem; overflow-wrap: anywhere; }
-	.bal .muted { font-size: 0.72rem; overflow-wrap: anywhere; }
-	.tx { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid var(--border); }
-	.note { font-size: 0.88rem; overflow-wrap: anywhere; }
+
+	/* Currency key, as a card with each coin's circulation */
+	.key ul { list-style: none; padding: 0; margin: 0 0 14px; }
+	.key li { display: flex; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); }
+	.sym { min-width: 60px; text-align: center; padding: 4px 9px; border-radius: 8px; font-weight: 700; font-size: 0.72rem; color: var(--c); background: color-mix(in srgb, var(--c) 9%, white); border: 1px solid color-mix(in srgb, var(--c) 27%, white); }
+	.sym.lt { color: var(--l); background: color-mix(in srgb, var(--l) 9%, white); border-color: color-mix(in srgb, var(--l) 27%, white); filter: brightness(0.9); }
+	.def { display: flex; flex-direction: column; font-size: 0.78rem; }
+	.def strong { font-size: 0.82rem; }
+	.def .mono { color: var(--text-md); }
+	.circ { margin-bottom: 12px; }
+	.ch { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.78rem; }
+	.pct { color: var(--c); font-size: 0.7rem; }
+	.track { background: rgba(0, 0, 0, 0.06); border-radius: 99px; height: 6px; overflow: hidden; margin: 4px 0 3px; }
+	.track span { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--c), var(--l)); min-width: 3px; }
+	.tiny-dark { font-size: 0.6rem; color: var(--text-soft); }
+	.capt { font-size: 0.62rem; font-weight: 800; color: var(--c); }
+
+	/* History */
+	.hist-h { font-size: 1rem; font-weight: 900; margin: 18px 0 10px; }
+	.hist { display: flex; flex-direction: column; gap: 7px; }
+	.tx { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; display: flex; gap: 10px; align-items: center; }
+	.ticon { width: 26px; text-align: center; flex: none; }
+	.tbody { flex: 1; min-width: 0; }
+	.tbody strong { font-size: 0.82rem; }
+	.who { font-size: 0.7rem; color: var(--text-soft); margin-top: 1px; }
+	.note { font-size: 0.75rem; color: var(--text-md); font-weight: 600; overflow-wrap: anywhere; }
+	.date { font-size: 0.7rem; color: var(--text-soft); font-weight: 700; margin-top: 1px; }
+	.amt { font-weight: 700; font-size: 0.82rem; color: #15803d; white-space: nowrap; }
+	.amt.out { color: var(--red); }
+	.none { text-align: center; padding: 20px; }
+	.stmt { display: flex; gap: 8px; margin-top: 14px; }
+	.sbtn { flex: 1; text-align: center; padding: 11px; border-radius: 12px; border: 1px solid var(--border); background: var(--card); color: var(--text-md); font-weight: 900; font-size: 0.8rem; text-decoration: none; }
+	.sbtn.teal { border: none; color: #fff; background: linear-gradient(135deg, var(--teal), var(--teal-dk)); }
+
 	.review h3 { margin: 4px 0 8px; }
 	.review dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; margin: 0 0 10px; }
 	.review dt { color: var(--text-md); }
 	.review dd { margin: 0; font-family: var(--mono); text-align: right; overflow-wrap: anywhere; }
 	.review .notice { background: var(--gold-bg); color: var(--gold); padding: 8px 10px; border-radius: 10px; font-weight: 700; }
 	.cancel { margin-top: 8px; text-align: center; }
-	.amt { font-family: var(--mono); font-weight: 700; color: #15803d; white-space: nowrap; }
-	.amt.out { color: var(--red); }
-	.addr { overflow-wrap: anywhere; background: var(--panel); padding: 8px 10px; border-radius: 10px; }
-	@media (max-width: 420px) { .bals { grid-template-columns: 1fr; } }
+
+	/* The Send sheet: dark, as in the prototype */
+	.scrim { position: fixed; inset: 0; background: rgba(15, 12, 30, 0.45); backdrop-filter: blur(4px); z-index: 30; }
+	.sheet { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 31; width: min(400px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow-y: auto; background: linear-gradient(160deg, #26223f, #1d1a33); color: #fff; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 22px; padding: 22px 22px 20px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45); }
+	.sh-head { display: flex; justify-content: space-between; align-items: center; }
+	.sh-head h2 { margin: 0; font-size: 1.15rem; font-weight: 900; }
+	.x { width: 30px; height: 30px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.06); color: #fff; font-size: 1rem; cursor: pointer; }
+	.from { margin: 8px 0 12px; font-size: 0.78rem; font-weight: 800; color: rgba(255, 255, 255, 0.65); }
+	.from strong { color: #fff; }
+	.cap { display: block; font-size: 0.7rem; font-weight: 900; letter-spacing: 1.5px; text-transform: uppercase; color: rgba(255, 255, 255, 0.55); margin: 12px 0 6px; }
+	.nocase { text-transform: none; letter-spacing: 0.5px; }
+	.din { width: 100%; box-sizing: border-box; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 12px; color: #fff; font: 600 0.92rem var(--font); padding: 11px 14px; }
+	.din::placeholder { color: rgba(255, 255, 255, 0.4); }
+	.din:focus { outline: 2px solid var(--teal); outline-offset: 1px; }
+	.recents { margin-top: 8px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 14px; max-height: 240px; overflow-y: auto; }
+	.recent { width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 12px; background: transparent; border: none; border-top: 1px solid rgba(255, 255, 255, 0.07); color: #fff; text-align: left; cursor: pointer; font: inherit; }
+	.recent:first-child { border-top: none; }
+	.recent:hover, .recent[aria-pressed='true'] { background: rgba(99, 199, 195, 0.12); }
+	.r-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+	.r-text strong { font-size: 0.82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.r-text .mono { font-size: 0.66rem; color: rgba(255, 255, 255, 0.5); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.addr2 { color: rgba(255, 255, 255, 0.3); }
+	.kind { font-size: 0.55rem; font-weight: 900; border-radius: 99px; padding: 1px 6px; }
+	.kind.church { color: #a78bfa; background: #7c3aed22; } .kind.business { color: #fbbf24; background: #f59e0b22; }
+	.tick { color: var(--teal); font-weight: 900; }
+	.amtrow { display: flex; gap: 8px; align-items: stretch; }
+	.amtrow .din { flex: 1; min-width: 0; }
+	.units { display: flex; flex-direction: column; gap: 3px; flex: none; }
+	.u { border: 1px solid rgba(255, 255, 255, 0.15); background: rgba(255, 255, 255, 0.05); color: rgba(255, 255, 255, 0.6); border-radius: 8px; padding: 2px 10px; font: 800 0.7rem 'Courier New', var(--mono); cursor: pointer; }
+	.u[aria-checked='true'] { border-color: var(--c); color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
+	.derr { color: #fca5a5; font-weight: 800; font-size: 0.85rem; margin: 10px 0 0; }
+	.dok { color: #5eead4; font-weight: 800; font-size: 0.85rem; margin: 10px 0 0; }
+	.go { width: 100%; margin-top: 14px; padding: 12px; border: none; border-radius: 12px; cursor: pointer; background: linear-gradient(135deg, var(--teal), var(--teal-dk)); color: #fff; font: 900 0.95rem var(--font); }
+	.go:disabled { background: rgba(255, 255, 255, 0.08); color: rgba(255, 255, 255, 0.3); cursor: default; }
+	@media (max-width: 380px) { .row-g { grid-template-columns: 1fr; } }
 </style>

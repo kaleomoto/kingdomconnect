@@ -131,3 +131,23 @@ export const CURRENCY_KEY = [
 /** A wallet address as an app outside Kingdom Connect needs it: TRUg-, TRUt- or TRUc- in front */
 export const ADDRESS_PREFIX = { TRUG: 'TRUg', TRUT: 'TRUt', TRUC: 'TRUc' };
 export const addressFor = (token, address) => `${ADDRESS_PREFIX[token]}-${address}`;
+
+// ── The wallet cards' figures, as in the prototype (file 13) ──
+
+const fixed = (v, per, places) => {
+	const neg = v < 0n, a = neg ? -v : v;
+	return `${neg ? '−' : ''}${a / per}.${(a % per).toString().padStart(places, '0')}`;
+};
+/** A coin's balance with all 12 decimals: 10 TRUgv → "0.000000000010" (TRUg); TRUt and TRUc likewise */
+export const formatCoin = (amount) => fixed(BigInt(amount), 1_000_000_000_000n, 12);
+/** TRUgac from TRUgv, trimmed: 10 TRUgv → "0.00001" */
+export function formatTrugac(trugv) {
+	const s = fixed(BigInt(trugv), TRUGV_PER_TRUGAC, 6).replace(/0+$/, '').replace(/\.$/, '');
+	return s;
+}
+/** TRUtyu from TRUtys with all 6 decimals: 1,500,000 TRUtys → "1.500000" */
+export const formatTrutyu = (trutys) => fixed(BigInt(trutys), TRUTYS_PER_TRUTYU, 6);
+
+/** Ad earnings limits (file 18 pays them; the wallet shows today's progress) */
+export const AD_EARN_DAILY_TRUGV = 10_000n;
+export const AD_EARN_HOURLY_ADS = 60;
