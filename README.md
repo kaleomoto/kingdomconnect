@@ -180,8 +180,10 @@ signer, so private keys never sit in the app's settings.
   chat in one once (a group chat gets it once, as a group). A favorite also stays in All chats.
 - **Notices** from Kingdom Connect arrive in a chat from "Kingdom Connect Admin" that can't be answered.
 - **Reply rate** on profiles counts 1:1 chats someone else started: answered ones, plus unanswered
-  ones after 24 hours. 100% when there are none. The badge is green at 70% and up, yellow at 40%,
-  red below.
+  ones after 24 hours, as the prototype works it out: answered ÷ (answered + unanswered over 24 hours).
+  Chats still inside their first 24 hours don't count yet (so 10 started, 7 answered and 1 overdue is
+  7 of 8, 88%; the spec's example was changed from 70% to match). 100% when there are none. The badge
+  is green at 70% and up, yellow at 40%, red below.
 - Not built yet: churches' and businesses' admins reading and answering their accounts' chats, and
   blocking (file 23).
 

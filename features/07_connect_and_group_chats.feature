@@ -55,11 +55,13 @@ Feature: Connect — messages, group chats and chatgroups
         | 55%  | yellow |
         | 39%  | red    |
 
+    # As the prototype works it out (decided): answered ÷ (answered + waiting over 24 hours). The 2 still
+    # inside their first 24 hours don't count yet, so 7 of 8.
     Scenario: How reply rate is worked out
       Given 10 people started conversations with Marcus
       And he answered 7 of them
       And 1 more has waited over 24 hours without an answer
-      Then his reply rate is 70%
+      Then his reply rate is 88%
 
     Scenario: Nobody has messaged you yet
       Given nobody has started a conversation with me

@@ -184,17 +184,33 @@ Then(/^their reply-rate badge is (green|yellow|red)$/, async function (color) {
 	const page = await openAsMe(this, `/u/${this.member.handle}`);
 	assert.equal(await page.locator('[data-reply-rate]').getAttribute('data-color'), color);
 });
-Given(/^(\d+) people started conversations with (\w+)$/, async function (_n, _name) {
-	// The spec's numbers don't agree with the prototype's rule (see "1 more has waited" below)
-	return 'pending';
+// The prototype's rule (decided): answered ÷ (answered + those waiting over 24 hours). Chats still inside
+// their first 24 hours don't count either way yet.
+Given(/^(\d+) people started conversations with (\w+)$/, async function (n, name) {
+	const db = await this.db();
+	this.member = await this.person(name);
+	this.started = [];
+	for (let i = 0; i < Number(n); i++) {
+		const asker = await this.person(`Asker${i}`, `asker${i}_${this.member.handle}`.slice(0, 20));
+		const chatId = await openDirect(db, { meId: asker.id, type: 'person', id: this.member.id });
+		await sendMessage(db, { chatId, senderId: asker.id, body: `Question ${i}` });
+		this.started.push(chatId);
+	}
 });
-Given(/^he answered (\d+) of them$/, function (_n) { return 'pending'; });
-// With 10 started and 7 answered, one more unanswered after 24 hours makes 7 of 11 (64%) or, if it's one
-// of the 10, 7 of 8 (88%) under the prototype's rule; the spec says 70%. Waiting on a decision.
-Given(/^(\d+) more has waited over 24 hours without an answer$/, function (_n) { return 'pending'; });
+Given(/^(?:he|she|they) answered (\d+) of them$/, async function (n) {
+	for (const chatId of this.started.slice(0, Number(n))) await sendMessage(this._db, { chatId, senderId: this.member.id, body: 'Happy to help' });
+	this.unanswered = this.started.slice(Number(n));
+});
+Given(/^(\d+) more (?:has|have) waited over 24 hours without an answer$/, async function (n) {
+	const old = new Date(Date.now() - 25 * 3600000).toISOString();
+	for (const chatId of this.unanswered.slice(0, Number(n))) await this._db.query(`update messages set sent_at = $2 where chat_id = $1`, [chatId, old]);
+});
 Given('nobody has started a conversation with me', function () {});
-Then(/^(?:my|his|her|their) reply rate is (\d+)%$/, async function (rate) {
-	assert.equal(await replyRate(await this.db(), this.me.id), Number(rate));
+Then(/^(my|his|her|their) reply rate is (\d+)%$/, async function (whose, rate) {
+	const who = whose === 'my' ? this.me : this.member;
+	assert.equal(await replyRate(await this.db(), who.id), Number(rate));
+	const page = await openAsMe(this, `/u/${who.handle}`);
+	await page.locator('[data-reply-rate]').filter({ hasText: `${rate}%` }).waitFor();
 });
 
 // ── Group chats ──
