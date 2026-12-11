@@ -5,6 +5,7 @@ import { LedgerError, ownerWalletId, postTransaction, systemWalletId } from './l
 import { POST_TYPES, PHOTO_MAX, PHOTO_TOO_BIG, defaultSort, FEED_TABS, filtersFor } from '../feed-rules.js';
 import { commentsFor } from './comments.js';
 import { resolveTags, notifyTags } from './tags.js';
+import { checkEvent, checkProject, insertEvent, insertProject, detailsFor } from './events.js';
 
 export { POST_TYPES };
 export const LOVE_AMOUNTS = [1n, 5n, 10n, 25n];
@@ -40,10 +41,13 @@ async function speaksFor(q, actorId, orgId, roles = ['admin', 'moderator']) {
  * Make a post. `as` posts for a church or business page the person helps run. A photo must be under
  * 4 MB. A boost sets `budget` TRUgv aside in the Ad Budget Escrow, bidding `bid` TRUgv per view.
  */
-export async function createPost(db, { actorId, as = null, type = 'post', content, photo = null, boost = null }) {
+export async function createPost(db, { actorId, as = null, type = 'post', content, photo = null, boost = null, event = null, project = null }) {
 	content = String(content || '').trim();
 	if (!POST_TYPES.includes(type)) throw new PostError('type', 'Pick a post type');
-	if (!content) throw new PostError('empty', 'Write something first');
+	// Events and projects carry their own title, date or goal (file 05); their description is optional
+	const ev = type === 'event' ? checkEvent(event) : null;
+	const pr = type === 'project' ? checkProject(project) : null;
+	if (!content && !ev && !pr) throw new PostError('empty', 'Write something first');
 	if (content.length > 5000) throw new PostError('long', 'Posts can be up to 5,000 characters');
 	if (!textIsClean(content)) throw new PostError('filtered', filterMessage(blockedWordsInAll(content)));
 	const author = as ? { type: as.type, id: as.id } : { type: 'person', id: actorId };
@@ -69,6 +73,8 @@ export async function createPost(db, { actorId, as = null, type = 'post', conten
 			`insert into posts (id, author_type, author_id, actor_id, type, content) values ($1, $2, $3, $4, $5, $6) returning id, created_at`,
 			[id, author.type, author.id, actorId, type, content]);
 		if (mime) await q.query(`insert into post_photos (post_id, mime, image) values ($1, $2, $3)`, [id, mime, photo]);
+		if (ev) await insertEvent(q, id, ev);
+		if (pr) await insertProject(q, id, pr);
 		await notifyTags(q, { text: content, actor: author, actorId, where: 'a post', postId: id });
 		return rows[0];
 	};
@@ -252,10 +258,11 @@ function shape(r, viewerId) {
 const strip = ({ _bid, _left, ...p }) => p;
 
 /** Posts newest first: one author's (a profile), one post, or everyone's */
-export async function listFeed(db, { viewerId, limit = 50, authorId = null, postId = null }) {
+export async function listFeed(db, { viewerId, limit = 50, authorId = null, postId = null, postIds = null }) {
 	const where = [], params = [viewerId || null, limit];
 	if (authorId) { params.push(authorId); where.push(`p.author_id = $${params.length}`); }
 	if (postId) { params.push(postId); where.push(`p.id = $${params.length}`); }
+	if (postIds) { params.push(postIds.filter((id) => UUID.test(String(id)))); where.push(`p.id = any($${params.length}::uuid[])`); }
 	if (!authorId && !postId) where.push(NOT_BLOCKED);
 	const { rows } = await db.query(`${SELECT} ${where.map((w) => `and ${w}`).join(' ')} order by p.created_at desc limit $2`, params);
 	return withComments(db, rows.map((r) => strip(shape(r, viewerId))), viewerId);
@@ -352,10 +359,11 @@ export async function feed(db, { viewerId, tab = 'foryou', sort = null, filter =
 async function withComments(db, posts, viewerId) {
 	if (!posts.length) return posts;
 	const comments = await commentsFor(db, posts.map((p) => p.id), viewerId);
+	const details = await detailsFor(db, posts.filter((p) => p.type === 'event' || p.type === 'project').map((p) => p.id), viewerId);
 	const texts = (c) => [c.body, ...c.replies.map((r) => r.body)];
 	return Promise.all(posts.map(async (p) => {
 		const list = comments.get(p.id) ?? [];
-		return { ...p, comments: list, commentCount: list.reduce((n, c) => n + 1 + c.replies.length, 0), tags: await resolveTags(db, [p.content, ...list.flatMap(texts)], viewerId) };
+		return { ...p, ...(details.get(p.id) ?? {}), comments: list, commentCount: list.reduce((n, c) => n + 1 + c.replies.length, 0), tags: await resolveTags(db, [p.content, ...list.flatMap(texts)], viewerId) };
 	}));
 }
 

@@ -3,6 +3,8 @@ import { env } from '#lib/server/env.js';
 import { balancesFor, historyFor, LedgerError } from '#lib/server/ledger.js';
 import { send, moneyMessage, amountMessage } from '#lib/server/money.js';
 import { parseEntry } from '#lib/units.js';
+import { pledgesFor } from '#lib/server/events.js';
+import { pledgeNote } from '#lib/projects.js';
 import { chainConfig, depositAddressFor, listWithdrawals } from '#lib/server/chain/bridge.js';
 import { quoteWithdrawal, confirmWithdrawal, priceText } from '#lib/server/chain/fees.js';
 
@@ -21,7 +23,7 @@ export async function load({ locals, url }) {
 		balances: {
 			TRUG: b.TRUG.main.amount, EARNED: b.TRUG.earned.amount, TRUT: b.TRUT.main.amount, TRUC: b.TRUC.main.amount
 		},
-		history: await historyFor(locals.db, ids, 50),
+		history: await withPledges(locals.db, locals.user.id, await historyFor(locals.db, ids, 50)),
 		to: toHandle(url.searchParams.get('to')),
 		token: ['TRUG', 'TRUT', 'TRUC'].includes(url.searchParams.get('token') ?? '') ? url.searchParams.get('token') : null,
 		chain: cfg
@@ -33,6 +35,19 @@ export async function load({ locals, url }) {
 				}
 			: null
 	};
+}
+
+/**
+ * Dollar pledges to projects (file 05) were paid outside the app, so they aren't on the ledger; my
+ * history still notes each one, with what it counted as, among my ledger entries by time.
+ */
+async function withPledges(db, accountId, history) {
+	const pledges = (await pledgesFor(db, accountId, 50)).map((p) => ({
+		seq: `pledge-${p.id}`, txId: null, type: 'pledge', memo: pledgeNote(p.dollars, p.title), token: 'USD',
+		amount: `-${p.dollars}`, at: p.at, counterparty: '', counterpartyHandle: null, chainTx: null, external: true
+	}));
+	if (!pledges.length) return history;
+	return [...history, ...pledges].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0)).slice(0, 50);
 }
 
 /** Show a ?to= handle the way people type it: @name.tru */

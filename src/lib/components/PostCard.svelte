@@ -7,6 +7,8 @@
 	import RichText from './RichText.svelte';
 	import Comments from './Comments.svelte';
 	import ShareSheet from './ShareSheet.svelte';
+	import EventDetails from './EventDetails.svelte';
+	import ProjectDetails from './ProjectDetails.svelte';
 	let { post, loveAmounts = ['1', '5', '10', '25'], action = '/feed?/love', actionBase = '/feed' } = $props();
 	const ago = (iso) => {
 		const s = Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
@@ -62,8 +64,11 @@
 	{:else if TYPE_LABEL[post.type]}
 		<span class="type {post.type}" data-post-label>{TYPE_ICON[post.type]} {TYPE_LABEL[post.type]}</span>
 	{/if}
+	{#if post.project?.funded}<span class="type funded-project" data-badge-funded-project>Funded</span>{/if}
 	{#if post.match}<p class="match" data-match-reason>{post.match}</p>{/if}
-	<p class="content"><RichText text={post.content} tags={post.tags ?? {}} /></p>
+	{#if post.event}<EventDetails {post} {actionBase} onstatus={say} />{/if}
+	{#if post.project}<ProjectDetails {post} onstatus={say} />{/if}
+	{#if post.content}<p class="content"><RichText text={post.content} tags={post.tags ?? {}} /></p>{/if}
 	{#if post.photo}<img class="photo" src={post.photo} alt="" loading="lazy" data-post-photo />{/if}
 	{#if post.boost}
 		<p class="boostline muted" data-boost>🚀 Boost: {n(post.boost.budget)} TRUgv budget · {n(post.boost.bid)} TRUgv per view · {n(post.boost.left)} left</p>
@@ -122,6 +127,7 @@
 	.type.testimony { background: var(--gold-bg); color: var(--gold); }
 	.type.event { background: #eef2ff; color: #4338ca; }
 	.type.project { background: #f5f3ff; color: #7c3aed; }
+	.type.funded-project { background: #dcfce7; color: #166534; border: 1px solid #05966955; margin-left: 4px; }
 	.type.fulfilled { background: #dcfce7; color: #166534; border: 1px solid #16a34a55; }
 	.match { margin: 0 0 6px; font-size: 0.8rem; font-weight: 800; color: var(--teal-dk); }
 	.content { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 12px; font-size: 1rem; }

@@ -8,7 +8,7 @@
 	const key = () => (globalThis.crypto?.randomUUID?.() ?? String(Math.random()));
 	let sendKey = $state(key());
 	const tokenOpts = [['TRUG', 'TRUgv'], ['TRUT', 'TRUtyu'], ['TRUC', 'TRUcys']];
-	const typeLabel = { send: 'Sent', love: 'Love', daily_grant: 'Daily grant', genesis: 'Genesis', withdrawal: 'Withdrawal to BNB', withdrawal_return: 'Withdrawal returned', deposit: 'Deposit from BNB', org_withdrawal: 'Withdrawal' };
+	const typeLabel = { send: 'Sent', love: 'Love', daily_grant: 'Daily grant', genesis: 'Genesis', withdrawal: 'Withdrawal to BNB', withdrawal_return: 'Withdrawal returned', deposit: 'Deposit from BNB', org_withdrawal: 'Withdrawal', project_backing: 'Project backing', pledge: 'Project pledge (paid outside the app)' };
 	const title = (h) => (h.type === 'send' && BigInt(h.amount) > 0n ? 'Received' : typeLabel[h.type] || h.type);
 	const note = (h) => (h.memo && !['Daily grant', 'Genesis'].includes(h.memo) && !h.memo.startsWith('Daily grants') ? h.memo : '');
 	const when = (iso) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -115,7 +115,11 @@
 				{#if h.chainTx}<div class="muted">BNB transaction {@render txLink(h.chainTx)}</div>{/if}
 				<div class="muted">{h.counterparty ? (BigInt(h.amount) < 0n ? 'to ' : 'from ') + h.counterparty : ''}{h.counterpartyHandle ? ` @${h.counterpartyHandle}.tru` : ''} · {when(h.at)}</div>
 			</div>
-			<span class="amt" class:out={BigInt(h.amount) < 0n}>{BigInt(h.amount) > 0n ? '+' : ''}{formatEntry(h.token, h.amount)}</span>
+			{#if h.external}
+				<span class="amt out" data-external>${BigInt(h.amount.replace('-', '')).toLocaleString('en-US')} USD</span>
+			{:else}
+				<span class="amt" class:out={BigInt(h.amount) < 0n}>{BigInt(h.amount) > 0n ? '+' : ''}{formatEntry(h.token, h.amount)}</span>
+			{/if}
 		</div>
 	{:else}
 		<p class="muted">Nothing yet.</p>

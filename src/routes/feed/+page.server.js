@@ -5,7 +5,10 @@ import { LedgerError, balancesFor } from '#lib/server/ledger.js';
 import { moneyMessage } from '#lib/server/money.js';
 import { loveAction } from '#lib/server/love-action.js';
 import { addComment, deleteComment, giftComment, giftSent, CommentError } from '#lib/server/comments.js';
-import { actingAs } from '#lib/server/acting.js';
+import { actingAs, spendingAs } from '#lib/server/acting.js';
+import { rsvp, setRsvpList, backProject, pledgeProject, EventError } from '#lib/server/events.js';
+import { parseEntry } from '#lib/units.js';
+import { UNIT_TOKEN, GOING, RSVP_PUBLIC, RSVP_PRIVATE, backedMessage, pledgedMessage, unitName } from '#lib/projects.js';
 import { FULFILLED_NOTE, PHOTO_MAX, PHOTO_TOO_BIG, POST_DELETED } from '#lib/feed-rules.js';
 
 /** @type {import('./$types').PageServerLoad} */
@@ -36,10 +39,15 @@ export const actions = {
 			if (!budget || !bid) return fail(400, { action: 'post', content, type, error: 'Enter a boost budget and a price per view' });
 			boost = { budget, bid };
 		}
+		const field = (k) => String(f.get(k) ?? '');
+		const event = type === 'event'
+			? { title: field('eventTitle'), date: field('eventDate'), start: field('eventStart'), end: field('eventEnd'), venue: field('venue'), address: field('address'), capacity: field('capacity') || null }
+			: null;
+		const project = type === 'project' ? { title: field('projectTitle'), goal: field('goal'), currency: field('currency') } : null;
 		try {
-			await createPost(locals.db, { actorId: locals.user.id, type, content, photo, boost });
+			await createPost(locals.db, { actorId: locals.user.id, type, content, photo, boost, event, project });
 		} catch (e) {
-			if (e instanceof PostError) return fail(400, { action: 'post', content, type, error: e.message });
+			if (e instanceof PostError || e instanceof EventError) return fail(400, { action: 'post', content, type, error: e.message });
 			if (e instanceof LedgerError) return fail(400, { action: 'post', content, type, error: e.code === 'insufficient_funds' ? '⚠ Exceeds balance' : moneyMessage(e, 'TRUG') });
 			throw e;
 		}
@@ -67,6 +75,59 @@ export const actions = {
 		return { action: 'fulfill', message: on ? FULFILLED_NOTE : 'Marked as still needed.' };
 	},
 	love: loveAction,
+
+	// ── Events and projects (file 05) ──
+	rsvp: async ({ request, locals }) => {
+		const postId = String((await request.formData()).get('postId') || '');
+		try {
+			await rsvp(locals.db, { actorId: locals.user.id, postId });
+		} catch (e) {
+			if (e instanceof EventError) return fail(400, { action: 'rsvp', postId, error: e.message });
+			throw e;
+		}
+		return { action: 'rsvp', postId, message: GOING };
+	},
+	rsvpList: async ({ request, locals }) => {
+		const f = await request.formData();
+		const postId = String(f.get('postId') || '');
+		try {
+			const on = await setRsvpList(locals.db, { actorId: locals.user.id, postId, isPublic: f.get('public') === 'true' });
+			return { action: 'rsvpList', postId, message: on ? RSVP_PUBLIC : RSVP_PRIVATE };
+		} catch (e) {
+			if (e instanceof EventError) return fail(400, { action: 'rsvpList', postId, error: e.message });
+			throw e;
+		}
+	},
+	back: async (event) => {
+		const { request, locals } = event;
+		const f = await request.formData();
+		const postId = String(f.get('postId') || ''), unit = String(f.get('unit') || '');
+		const token = UNIT_TOKEN[unit];
+		const amount = token ? parseEntry(token, String(f.get('amount') || '')) : null;
+		if (!amount) return fail(400, { action: 'back', postId, error: token === 'TRUC' ? 'Only whole TRUcys can be given' : 'Enter an amount above zero' });
+		const spend = await spendingAs(event);
+		try {
+			await backProject(locals.db, { actorId: locals.user.id, from: { type: spend.type, id: spend.id }, postId, unit, amount, idempotencyKey: String(f.get('key') || '') || null });
+		} catch (e) {
+			if (e instanceof EventError) return fail(400, { action: 'back', postId, error: e.message });
+			if (e instanceof LedgerError) return fail(400, { action: 'back', postId, error: `⚠ ${moneyMessage(e, token).replace(/in your wallet$/, spend.type === 'person' ? 'in your wallet' : `in ${spend.name}`)}` });
+			throw e;
+		}
+		return { action: 'back', postId, message: backedMessage(unit, amount) };
+	},
+	pledge: async ({ request, locals }) => {
+		const f = await request.formData();
+		const postId = String(f.get('postId') || '');
+		const dollars = whole(f.get('dollars'));
+		if (!dollars || f.get('promise') !== 'on') return fail(400, { action: 'pledge', postId, error: `Tick “I will send” to confirm your ${unitName('usd')} pledge` });
+		try {
+			await pledgeProject(locals.db, { actorId: locals.user.id, postId, dollars });
+		} catch (e) {
+			if (e instanceof EventError) return fail(400, { action: 'pledge', postId, error: e.message });
+			throw e;
+		}
+		return { action: 'pledge', postId, message: pledgedMessage(dollars) };
+	},
 
 	// ── Comments (file 04): posted from any page that shows posts ──
 	comment: async (event) => {

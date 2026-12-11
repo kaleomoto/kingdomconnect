@@ -14,6 +14,7 @@
 	});
 	const nav = [
 		{ href: '/feed', label: 'Home' },
+		{ href: '/discover', label: 'Discover' },
 		{ href: '/match', label: 'Match' },
 		{ href: '/connect', label: 'Connect' },
 		{ href: '/wallet', label: 'Wallet' }
@@ -30,7 +31,7 @@
 		{#if data.user}
 			<nav aria-label="Main">
 				{#each nav as n}
-					<a href={n.href} aria-current={page.url.pathname.startsWith(n.href) ? 'page' : undefined}>{n.label}</a>
+					<a href={n.href} aria-current={page.url.pathname.startsWith(n.href) || (n.href === '/discover' && page.url.pathname.startsWith('/calendar')) ? 'page' : undefined}>{n.label}</a>
 				{/each}
 				<a href="/activity" class="bell" aria-label={data.unread ? `Activity, ${data.unread} new` : 'Activity'} aria-current={page.url.pathname === '/activity' ? 'page' : undefined}>🔔{#if data.unread}<span class="badge" data-unread>{data.unread}</span>{/if}</a>
 				<a href={`/u/${data.user.handle}`} aria-current={page.url.pathname === `/u/${data.user.handle}` ? 'page' : undefined}>@{data.user.handle}</a>

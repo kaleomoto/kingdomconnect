@@ -5,11 +5,13 @@
 	import PostCard from '#lib/components/PostCard.svelte';
 	import { textIsClean } from '#lib/wordfilter.js';
 	import { FEED_TABS, SORTS, LATEST_NOTE, filtersFor, PHOTO_MAX, PHOTO_TOO_BIG, TYPE_ICON, TYPE_LABEL } from '#lib/feed-rules.js';
+	import { GOAL_CURRENCIES, goalPreview, countsLine } from '#lib/projects.js';
 	let { data, form } = $props();
 
 	// ── Sharing a post ──
 	const TYPES = [['post', 'Post'], ...Object.keys(TYPE_LABEL).map((k) => [k, `${TYPE_ICON[k]} ${TYPE_LABEL[k]}`])];
-	let type = $state('post');
+	// /feed?compose=event opens the composer ready for an event (the calendar's "+ New Event")
+	let type = $state(['event', 'project'].includes(page.url.searchParams.get('compose') ?? '') ? page.url.searchParams.get('compose') : 'post');
 	let content = $state('');
 	let busy = $state(false);
 	let photoInput = $state();
@@ -24,7 +26,12 @@
 	const bidN = $derived(whole(bid));
 	const exceeds = $derived(boostOn && budgetN != null && budgetN > BigInt(data.trugv));
 	const boostOk = $derived(!boostOn || (budgetN != null && budgetN > 0n && bidN != null && bidN > 0n && bidN <= budgetN && !exceeds));
-	const ready = $derived(!!content.trim() && clean && boostOk && !photoError);
+	// Events and projects (file 05): an event needs a title, a date and a start time; a project a title and a goal
+	let ev = $state({ title: '', date: '', start: '', end: '', capacity: '', venue: '', address: '' });
+	let pr = $state({ title: '', goal: '', currency: 'TRUgv' });
+	const goalN = $derived(whole(pr.goal));
+	const detailsOk = $derived(type === 'event' ? !!(ev.title.trim() && ev.date && ev.start.trim()) : type === 'project' ? !!(pr.title.trim() && goalN && goalN > 0n) : !!content.trim());
+	const ready = $derived(detailsOk && clean && textIsClean(`${ev.title} ${ev.venue} ${ev.address} ${pr.title}`) && boostOk && !photoError);
 
 	function pickPhoto(e) {
 		const file = e.currentTarget.files?.[0];
@@ -46,7 +53,11 @@
 		if (photoInput) photoInput.value = '';
 	}
 	const afterPost = () => { busy = true; return async ({ result, update }) => {
-		if (result.type === 'success') { content = ''; type = 'post'; boostOn = false; budget = ''; clearPhoto(); }
+		if (result.type === 'success') {
+			content = ''; type = 'post'; boostOn = false; budget = ''; clearPhoto();
+			ev = { title: '', date: '', start: '', end: '', capacity: '', venue: '', address: '' };
+			pr = { title: '', goal: '', currency: 'TRUgv' };
+		}
 		await update({ reset: false });
 		busy = false;
 	}; };
@@ -58,7 +69,8 @@
 		const s = q.toString();
 		return s ? `/feed?${s}` : '/feed';
 	};
-	const message = $derived(form?.message ?? null);
+	// RSVPs, backing and pledges answer on their own card (file 05)
+	const message = $derived(['rsvp', 'rsvpList', 'back', 'pledge'].includes(form?.action) ? null : (form?.message ?? null));
 </script>
 
 <svelte:head><title>Home · Kingdom Connect</title></svelte:head>
@@ -71,7 +83,39 @@
 		{/each}
 	</div>
 	<input type="hidden" name="type" value={type} />
-	<textarea id="content" name="content" bind:value={content} maxlength="5000" placeholder="What's on your heart?"></textarea>
+	{#if type === 'event'}
+		<fieldset class="details event">
+			<legend class="sr-only">Event details</legend>
+			<label>Event title<input name="eventTitle" bind:value={ev.title} maxlength="120" placeholder="e.g. Community Potluck & Prayer Night" /></label>
+			<div class="two">
+				<label>Date<input name="eventDate" type="date" bind:value={ev.date} /></label>
+				<label>Start time<input name="eventStart" bind:value={ev.start} maxlength="20" placeholder="e.g. 6:00 PM" /></label>
+			</div>
+			<div class="two">
+				<label>End time <span class="muted">(optional)</span><input name="eventEnd" bind:value={ev.end} maxlength="20" placeholder="e.g. 9:00 PM" aria-label="End time" /></label>
+				<label>Capacity <span class="muted">(optional)</span><input name="capacity" inputmode="numeric" bind:value={ev.capacity} placeholder="Max attendees" aria-label="Capacity" /></label>
+			</div>
+			<label>Venue name<input name="venue" bind:value={ev.venue} maxlength="120" placeholder="e.g. Cornerstone Baptist Hall" /></label>
+			<label>Address <span class="muted">(optional)</span><input name="address" bind:value={ev.address} maxlength="200" placeholder="e.g. 123 Elm Street" aria-label="Address" /></label>
+		</fieldset>
+	{:else if type === 'project'}
+		<fieldset class="details project">
+			<legend class="sr-only">Project details</legend>
+			<label>Project title<input name="projectTitle" bind:value={pr.title} maxlength="120" placeholder="e.g. Community Workshop Build" /></label>
+			<div class="goal">
+				<label>Funding goal<input name="goal" inputmode="numeric" bind:value={pr.goal} placeholder="e.g. 50000" /></label>
+				<label>Currency
+					<select name="currency" bind:value={pr.currency}>
+						{#each GOAL_CURRENCIES as c (c)}<option value={c}>{c === 'USD' ? 'USD $' : c}</option>{/each}
+					</select>
+				</label>
+			</div>
+			{#if goalN && goalN > 0n}<p class="preview-goal" data-goal-preview>{goalPreview(goalN, pr.currency)}</p>{/if}
+			<p class="counts" data-goal-counts>{countsLine(pr.currency)}</p>
+		</fieldset>
+	{/if}
+	<textarea id="content" name="content" bind:value={content} maxlength="5000" aria-label={type === 'event' ? 'Event details' : type === 'project' ? 'Project description' : undefined}
+		placeholder={type === 'event' ? 'Tell people what to expect, what to bring, who it’s for…' : type === 'project' ? 'Describe your project, who it helps, and how funds will be used…' : "What's on your heart?"}></textarea>
 	{#if content && !clean}<p class="error" role="alert" data-filter-note>Please reword that — Kingdom Connect doesn't allow profanity or slurs.</p>{/if}
 
 	{#if photoPreview}
@@ -135,6 +179,15 @@
 
 <style>
 	.types { margin-bottom: 8px; flex-wrap: wrap; }
+	.details { border: 1px solid #0369a133; background: #eff6ff; border-radius: 14px; padding: 12px; margin: 0 0 10px; display: flex; flex-direction: column; gap: 8px; }
+	.details.project { border-color: #7c3aed33; background: #f5f0ff; }
+	.details label { display: flex; flex-direction: column; gap: 4px; font-weight: 800; font-size: 0.78rem; color: var(--text-md); }
+	.details .muted { font-size: 0.72rem; }
+	.two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+	.goal { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+	.goal select { width: 100px; }
+	.preview-goal { margin: 0; font-size: 0.8rem; font-weight: 800; color: #7c3aed; }
+	.counts { margin: 0; font-size: 0.75rem; font-weight: 700; color: var(--text-soft); line-height: 1.45; }
 	.extras { justify-content: space-between; margin-top: 8px; flex-wrap: wrap; }
 	.attach { position: relative; cursor: pointer; }
 	.attach input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }

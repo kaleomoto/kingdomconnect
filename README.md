@@ -246,6 +246,27 @@ signer, so private keys never sit in the app's settings.
 - Church and business tags open a small page at `/org/<name>` with the page's posts until files 09
   and 10 bring the full pages.
 
+## Events, the calendar and projects
+
+- An event post has a title, a date, a start time and, if wanted, an end time, a venue, an address and
+  a capacity. Its card shows the date as "Fri, Dec 11, 2026"; older events whose date was typed keep it
+  as typed. Members RSVP once ("📅 RSVP" → "✅ Going!"), and a full event shows "🔒 Full" and takes no
+  more. The host (or the page's admins) decides whether everyone can see who's going.
+- The calendar (`/calendar`, from Discover in the header) shows a month with dots on days that have
+  events, the upcoming events grouped by day, or one day's events.
+- A project post has a title and a funding goal in TRUgv, TRUgac, TRUtyu, TRUcys or USD. Supporters
+  give TRUgv, TRUtyu or TRUcys, which go straight from the paying wallet to the owner's wallet on the
+  ledger (memo "🚀 Project backing: <title>"). TRUgv, TRUgac and dollars count toward each other at
+  $1 = 500 TRUgv and 1 TRUgac = 1,000,000 TRUgv; TRUtyu and TRUcys count only toward a goal in their
+  own unit and otherwise show as "Also given". TRUcys gifts are whole numbers.
+- Dollar goals also take pledges paid outside the app: "I've Paid" records the pledge on the project
+  and notes it in the pledger's wallet history, but nothing moves on the ledger.
+- Backing pays from the wallet picked in the header's "Paying & commenting as" picker when the member
+  is that church's or business's admin or treasurer; a page can't back its own project from its own
+  wallet. The Back button is off when the amount is more than the wallet holds.
+- Backers count people, not gifts: someone who backs twice is one backer. (The prototype counted each
+  gift.) The 💛 🕐 ⛓ buttons on a project open the wallet's Send with the owner filled in.
+
 ## Sign in with Google and Apple
 
 Members can join and sign in with Google or Apple, and connect either to an existing account on their
@@ -341,10 +362,10 @@ from loves, with up to 100 numbered pins on each list; MatchConnect (offers and 
 city, state, country and app-wide groups); church and
 business roles (admin, moderator, treasurer), with treasurers able to withdraw and send; the home feed (five kinds of post, photos, boosts, tabs, Top and Latest,
 filters, views, fulfilled needs) and loves; comments, replies, @tags, notifications and sharing
-posts; Connect messages, group chats, chatgroups, notices and reply rate; the wallet with sending, history, daily grants, TRUc withdrawals and deposits; the
+posts; events, RSVPs, the calendar and projects with backing and dollar pledges; Connect messages, group chats, chatgroups, notices and reply rate; the wallet with sending, history, daily grants, TRUc withdrawals and deposits; the
 ledger, its nightly checks and its fingerprints on chain; the scheduled jobs.
 
-Next, roughly in spec order: events and projects (05), churches' and
+Next, roughly in spec order: churches' and
 businesses' pages (09, 10), groups (28), the word filter's blocking rules (23), the Jubilee Supply's
 account connection and exchange (15), buying credits (14), and the admin panel (25), which will give the TRUc price a screen.
 
