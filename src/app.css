@@ -5,10 +5,13 @@
 	--teal-bg: #e3f5f3;
 	--gold: #b7791f;
 	--gold-bg: #fdf6e3;
-	--trut: #2563eb;
-	--trut-bg: #eef4ff;
-	--truc: #7c3aed;
-	--truc-bg: #f5f0ff;
+	/* Coin colors (file 13): TRUg magenta, TRUt cyan, TRUc yellow — darkened enough to read as text */
+	--trug: #b5328a;
+	--trug-bg: #fdf0f9;
+	--trut: #0e7490;
+	--trut-bg: #e6fafd;
+	--truc: #a16207;
+	--truc-bg: #fffbe6;
 	--red: #dc2626;
 	--text: #1f2a2a;
 	--text-md: #4b5858;

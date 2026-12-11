@@ -1,7 +1,9 @@
 import { fail } from '@sveltejs/kit';
 import { env } from '#lib/server/env.js';
 import { balancesFor, historyFor, LedgerError } from '#lib/server/ledger.js';
-import { send, moneyMessage, amountMessage } from '#lib/server/money.js';
+import { send, moneyMessage, amountMessage, depositEarned, recentRecipients } from '#lib/server/money.js';
+import { blockedKeys } from '#lib/server/safety.js';
+import { baseAddress } from '#lib/server/search.js';
 import { parseEntry } from '#lib/units.js';
 import { pledgesFor } from '#lib/server/events.js';
 import { pledgeNote } from '#lib/projects.js';
@@ -19,7 +21,11 @@ export async function load({ locals, url }) {
 	const b = await balancesFor(locals.db, 'person', locals.user.id);
 	const ids = Object.values(b).flatMap((t) => Object.values(t).map((w) => w.walletId));
 	const cfg = chainConfig(env);
+	const blocked = await blockedKeys(locals.db, locals.user.id);
+	const recents = (await recentRecipients(locals.db, locals.user.id)).filter((r) => !blocked.has(`${r.type}:${r.id}`));
+	const { wallet_address: address } = (await locals.db.query(`select wallet_address from accounts where id = $1`, [locals.user.id])).rows[0];
 	return {
+		address, recents,
 		balances: {
 			TRUG: b.TRUG.main.amount, EARNED: b.TRUG.earned.amount, TRUT: b.TRUT.main.amount, TRUC: b.TRUC.main.amount
 		},
@@ -68,7 +74,18 @@ export const actions = {
 			if (e instanceof LedgerError) return fail(400, { action: 'send', ...values, error: moneyMessage(e, token) });
 			throw e;
 		}
-		return { action: 'send', sent: `${values.amount} ${tokenWord[token]} to @${values.to.replace(/^@/, '').replace(/\.tru$/, '')}.tru` };
+		const who = baseAddress(values.to) ? values.to.trim() : `@${values.to.trim().replace(/^@/, '').replace(/\.tru$/, '')}.tru`;
+		return { action: 'send', sent: `${values.amount} ${tokenWord[token]} to ${who}` };
+	},
+	deposit: async ({ request, locals }) => {
+		const f = await request.formData();
+		try {
+			const amount = await depositEarned(locals.db, { accountId: locals.user.id, idempotencyKey: String(f.get('key') || '') || null });
+			return { action: 'deposit', deposited: amount.toString() };
+		} catch (e) {
+			if (e instanceof LedgerError) return fail(400, { action: 'deposit', error: e.message });
+			throw e;
+		}
 	},
 	// Step 1: work out the network fee and show it before anything moves
 	quote: async ({ request, locals }) => {

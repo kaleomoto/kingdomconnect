@@ -73,5 +73,5 @@
 	.pill.funded { background: #ecfdf5; border-color: var(--offer); color: var(--offer); }
 	.sends { display: inline-flex; gap: 5px; }
 	.send { padding: 5px 10px; border-radius: 99px; text-decoration: none; font-size: 0.78rem; border: 1px solid var(--border); }
-	.send.g { background: var(--gold-bg); } .send.t { background: var(--trut-bg); } .send.c { background: var(--truc-bg); }
+	.send.g { background: var(--trug-bg); } .send.t { background: var(--trut-bg); } .send.c { background: var(--truc-bg); }
 </style>

@@ -96,3 +96,38 @@ export function formatTruc(trucys) {
 /** .tru names: lowercase letters, digits and _ ; 3–20 characters */
 export const slugifyHandle = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 20);
 export const handleIsWellFormed = (h) => /^[a-z0-9_]{3,20}$/.test(h);
+
+// ── Names, colors and the currency key (file 13) ──
+
+export const TRUCYS_PER_TRUCYU = 1_000_000n;
+
+/** Every unit's proper capitals, by its lower-case key: "trucys" is always "TRUcys", never "TRUCYS" */
+export const UNIT_NAMES = {
+	trug: 'TRUg', trugac: 'TRUgac', trugv: 'TRUgv',
+	trut: 'TRUt', trutyu: 'TRUtyu', trutys: 'TRUtys',
+	truc: 'TRUc', trucyu: 'TRUcyu', trucys: 'TRUcys',
+	usd: 'USD'
+};
+/** A unit's name from any spelling of its key ("trucys", "TRUCYS", "TRUcys") */
+export const unitName = (key) => UNIT_NAMES[String(key || '').toLowerCase()] ?? String(key || '');
+
+/** Each coin's color, as in the prototype: TRUg magenta, TRUt cyan, TRUc yellow */
+export const COIN_COLORS = {
+	TRUG: { name: 'magenta', color: '#d946a8', light: '#f472d0' },
+	TRUT: { name: 'cyan', color: '#00bcd4', light: '#00e5ff' },
+	TRUC: { name: 'yellow', color: '#f9a825', light: '#ffee58' }
+};
+
+/** The wallet's currency key: every unit, what its name stands for, and what it's worth */
+export const CURRENCY_KEY = [
+	{ sym: 'TRUgac', full: 'TRUgiftable-ad-credits', value: '0.000001 TRUg', note: '1,000,000 TRUgv · costs $2,000', token: 'TRUG' },
+	{ sym: 'TRUgv', full: 'TRUgiftable-views', value: '0.000000000001 TRUg', note: '$1 buys 500 TRUgv', token: 'TRUG' },
+	{ sym: 'TRUtyu', full: 'TRUtyeshu', value: '0.000001 TRUt', note: '1,000,000 TRUtys', token: 'TRUT' },
+	{ sym: 'TRUtys', full: 'TRUtyesh', value: '0.000000000001 TRUt', note: 'the smallest piece of TRUt', token: 'TRUT' },
+	{ sym: 'TRUcys', full: 'TRUcyesh', value: '0.000000000001 TRUc', note: 'sent only in whole numbers', token: 'TRUC' },
+	{ sym: 'TRUcyu', full: 'TRUcyeshu', value: '0.000001 TRUc', note: '1,000,000 TRUcys', token: 'TRUC' }
+];
+
+/** A wallet address as an app outside Kingdom Connect needs it: TRUg-, TRUt- or TRUc- in front */
+export const ADDRESS_PREFIX = { TRUG: 'TRUg', TRUT: 'TRUt', TRUC: 'TRUc' };
+export const addressFor = (token, address) => `${ADDRESS_PREFIX[token]}-${address}`;

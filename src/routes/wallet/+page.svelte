@@ -1,15 +1,21 @@
 <script>
 	import { enhance } from '$app/forms';
 	import { untrack } from 'svelte';
-	import { formatEntry, formatLarge, formatTruc } from '#lib/units.js';
+	import { COIN_COLORS, CURRENCY_KEY, TOKEN_NAME, addressFor, formatEntry, formatLarge, formatTruc } from '#lib/units.js';
+	import { txTitle } from '#lib/tx-labels.js';
 	let { data, form } = $props();
 	let token = $state(untrack(() => form?.token ?? data.token ?? 'TRUG'));
 	let busy = $state(false);
 	const key = () => (globalThis.crypto?.randomUUID?.() ?? String(Math.random()));
 	let sendKey = $state(key());
 	const tokenOpts = [['TRUG', 'TRUgv'], ['TRUT', 'TRUtyu'], ['TRUC', 'TRUcys']];
-	const typeLabel = { send: 'Sent', love: 'Love', daily_grant: 'Daily grant', genesis: 'Genesis', withdrawal: 'Withdrawal to BNB', withdrawal_return: 'Withdrawal returned', deposit: 'Deposit from BNB', org_withdrawal: 'Withdrawal', project_backing: 'Project backing', pledge: 'Project pledge (paid outside the app)' };
-	const title = (h) => (h.type === 'send' && BigInt(h.amount) > 0n ? 'Received' : typeLabel[h.type] || h.type);
+	const title = txTitle;
+	let keyOpen = $state(false);
+	let to = $state(untrack(() => form?.to ?? data.to));
+	// A link like /wallet?to=marcus&token=TRUT fills the form in, also when it opens from inside the app
+	$effect(() => { to = form?.to ?? data.to; if (data.token && !form) token = data.token; });
+	/** Pick someone from the list: fill in To and move on to the amount */
+	const pick = (r) => { to = `@${r.handle}.tru`; document.getElementById('amount')?.focus(); };
 	const note = (h) => (h.memo && !['Daily grant', 'Genesis'].includes(h.memo) && !h.memo.startsWith('Daily grants') ? h.memo : '');
 	const when = (iso) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 </script>
@@ -20,21 +26,61 @@
 
 <svelte:head><title>Wallet · Kingdom Connect</title></svelte:head>
 
-<h1>Wallet</h1>
-<div class="bals">
-	<div class="bal g" data-bal="TRUG"><span class="label">TRUg</span><strong>{formatEntry('TRUG', data.balances.TRUG)}</strong><span class="muted">{formatLarge('TRUG', data.balances.TRUG)}</span></div>
-	<div class="bal t" data-bal="TRUT"><span class="label">TRUt</span><strong>{formatEntry('TRUT', data.balances.TRUT)}</strong><span class="muted">{formatLarge('TRUT', data.balances.TRUT)}</span></div>
-	<div class="bal c" data-bal="TRUC"><span class="label">TRUc</span><strong>{formatEntry('TRUC', data.balances.TRUC)}</strong><span class="muted">{formatLarge('TRUC', data.balances.TRUC)}</span></div>
+<div class="head">
+	<h1>Wallet</h1>
+	<button class="btn small secondary" type="button" onclick={() => (keyOpen = true)} aria-haspopup="dialog">Currency key</button>
 </div>
-<p class="muted">Earned TRUgv from ads: {formatEntry('TRUG', data.balances.EARNED)}</p>
+<div class="bals">
+	{#each ['TRUG', 'TRUT', 'TRUC'] as t}
+		<div class="bal" data-bal={t} data-coin-color={COIN_COLORS[t].name} style={`--coin:${COIN_COLORS[t].color};--coin-lt:${COIN_COLORS[t].light}`}>
+			<span class="label">{TOKEN_NAME[t]}</span><strong>{formatEntry(t, data.balances[t])}</strong><span class="muted">{formatLarge(t, data.balances[t])}</span>
+		</div>
+	{/each}
+</div>
 
-<form method="POST" action="?/send" class="card" use:enhance={() => { busy = true; return async ({ result, update }) => { await update({ reset: result.type === 'success' }); if (result.type === 'success') sendKey = key(); busy = false; }; }}>
-	<h2>Send TRUcoin</h2>
+<section class="card earned" data-earned={data.balances.EARNED}>
+	<div>
+		<strong>Earned TRUgv from ads: {formatEntry('TRUG', data.balances.EARNED)}</strong>
+		<p class="muted">Ad earnings wait here until you deposit them into your TRUg wallet.</p>
+	</div>
+	{#if BigInt(data.balances.EARNED) > 0n}
+		<form method="POST" action="?/deposit" use:enhance>
+			<input type="hidden" name="key" value={`deposit-${data.balances.EARNED}-${data.history[0]?.seq ?? 0}`} />
+			<button class="btn small">Deposit to my TRUg wallet</button>
+		</form>
+	{/if}
+	{#if form?.action === 'deposit' && form?.deposited}<p class="ok" role="status">✓ Deposited {formatEntry('TRUG', form.deposited)} into your TRUg wallet</p>{/if}
+	{#if form?.action === 'deposit' && form?.error}<p class="error" role="alert">⚠ {form.error}</p>{/if}
+</section>
+
+<section class="card address" aria-labelledby="addr-h">
+	<h2 id="addr-h">Your wallet address</h2>
+	<p class="mono addr" data-wallet-address>{data.address}</p>
+	<p class="muted">Inside Kingdom Connect, share this address or @{data.user.handle}.tru — it takes TRUg, TRUt and TRUc. Apps outside Kingdom Connect need the address for the coin:</p>
+	<dl class="forms">
+		{#each ['TRUG', 'TRUT', 'TRUC'] as t}
+			<dt style={`color:${COIN_COLORS[t].color}`}>{TOKEN_NAME[t]}</dt><dd class="mono" data-address-for={TOKEN_NAME[t]}>{addressFor(t, data.address)}</dd>
+		{/each}
+	</dl>
+</section>
+
+<form method="POST" action="?/send" class="card" id="send" aria-labelledby="send-h" use:enhance={() => { busy = true; return async ({ result, update }) => { await update({ reset: result.type === 'success' }); if (result.type === 'success') sendKey = key(); busy = false; }; }}>
+	<h2 id="send-h">Send {TOKEN_NAME[token]}</h2>
 	<input type="hidden" name="key" value={sendKey} />
 	<div class="field">
 		<label class="label" for="to">To</label>
-		<input id="to" name="to" value={form?.to ?? data.to} placeholder="@name.tru" required autocomplete="off" />
+		<input id="to" name="to" bind:value={to} placeholder="@name.tru or wallet address" required autocomplete="off" />
 	</div>
+	{#if data.recents.length}
+		<div class="recents" role="group" aria-label="People you deal with most">
+			{#each data.recents as r (r.type + r.id)}
+				<button type="button" class="recent" data-recipient={r.handle} aria-pressed={to === `@${r.handle}.tru`} onclick={() => pick(r)}>
+					<span class="r-icon" aria-hidden="true">{r.type === 'person' ? r.name.slice(0, 1) : r.type === 'church' ? '⛪' : '🏢'}</span>
+					<span class="r-text"><strong>{r.name}</strong><span class="muted">@{r.handle}.tru</span></span>
+				</button>
+			{/each}
+		</div>
+	{/if}
 	<div class="row" role="radiogroup" aria-label="Token" style="margin-bottom:10px">
 		{#each tokenOpts as [k, l]}
 			<button type="button" class="chip" role="radio" aria-checked={token === k} onclick={() => (token = k)}>{l}</button>
@@ -106,7 +152,13 @@
 {/if}
 
 <section class="card">
-	<h2>History</h2>
+	<div class="head">
+		<h2>History</h2>
+		<span class="row">
+			<a class="btn small secondary" href="/wallet/statement">🖨 Print statement</a>
+			<a class="btn small secondary" href="/wallet/statement.csv" download>⬇ Download statement</a>
+		</span>
+	</div>
 	{#each data.history as h (h.seq + h.token + h.amount)}
 		<div class="tx" data-tx>
 			<div>
@@ -126,14 +178,53 @@
 	{/each}
 </section>
 
+{#if keyOpen}
+	<div class="scrim" role="presentation" onclick={() => (keyOpen = false)}></div>
+	<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="key-h" tabindex="-1" onkeydown={(e) => e.key === 'Escape' && (keyOpen = false)}>
+		<h2 id="key-h">Currency key</h2>
+		<p class="muted">TRUcoin comes in three coins. Each has smaller units, the way a dollar has cents.</p>
+		<ul class="key">
+			{#each CURRENCY_KEY as u (u.sym)}
+				<li data-unit={u.sym}>
+					<span class="sym" style={`--coin:${COIN_COLORS[u.token].color}`}>{u.sym}</span>
+					<span><strong>{u.full}</strong><span class="muted">1 {u.sym} = {u.value} · {u.note}</span></span>
+				</li>
+			{/each}
+		</ul>
+		<p class="muted">1 TRUg = 1,000,000 TRUgac · 1 TRUt = 1,000,000 TRUtyu · 1 TRUc = 1,000,000 TRUcyu</p>
+		<button class="btn block" type="button" onclick={() => (keyOpen = false)}>Done</button>
+	</div>
+{/if}
+
 <style>
+	.head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+	.head h1, .head h2 { margin-bottom: 8px; }
+	.bal { background: color-mix(in srgb, var(--coin) 9%, #fff); border-top: 3px solid var(--coin); }
+	.bal .label { color: var(--coin); font-weight: 900; filter: brightness(0.8); }
+	.bal strong { color: color-mix(in srgb, var(--coin) 70%, #000); }
+	.earned { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+	.earned p { margin: 2px 0 0; font-size: 0.82rem; }
+	.earned .ok, .earned .error { width: 100%; }
+	.address h2 { margin-top: 0; }
+	.forms { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; margin: 6px 0 0; font-size: 0.82rem; }
+	.forms dt { font-weight: 900; }
+	.forms dd { margin: 0; overflow-wrap: anywhere; }
+	.recents { display: flex; gap: 6px; overflow-x: auto; margin: -2px 0 10px; padding-bottom: 2px; }
+	.recent { display: flex; align-items: center; gap: 6px; border: 1px solid var(--border); background: #fff; border-radius: 12px; padding: 6px 10px; cursor: pointer; text-align: left; flex: none; font: inherit; }
+	.recent[aria-pressed='true'] { border-color: var(--teal); background: var(--teal-bg); }
+	.r-icon { width: 28px; height: 28px; border-radius: 50%; background: var(--teal-bg); color: var(--teal-dk); display: inline-flex; align-items: center; justify-content: center; font-weight: 900; }
+	.r-text { display: flex; flex-direction: column; font-size: 0.8rem; line-height: 1.2; }
+	.scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); z-index: 30; }
+	.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 31; max-width: 640px; margin: 0 auto; background: #fff; border-radius: 18px 18px 0 0; padding: 18px 18px calc(18px + env(safe-area-inset-bottom)); max-height: 85vh; overflow-y: auto; }
+	.sheet h2 { margin-top: 0; }
+	.key { list-style: none; padding: 0; margin: 8px 0; }
+	.key li { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--border); }
+	.key li > span:last-child { display: flex; flex-direction: column; font-size: 0.85rem; }
+	.sym { font-family: var(--mono); font-weight: 800; font-size: 0.8rem; min-width: 68px; text-align: center; padding: 3px 8px; border-radius: 8px; color: color-mix(in srgb, var(--coin) 70%, #000); background: color-mix(in srgb, var(--coin) 12%, #fff); border: 1px solid color-mix(in srgb, var(--coin) 35%, #fff); }
 	.bals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 6px; }
 	.bal { border-radius: var(--radius); padding: 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 	.bal strong { font-family: var(--mono); font-size: 0.95rem; overflow-wrap: anywhere; }
 	.bal .muted { font-size: 0.72rem; overflow-wrap: anywhere; }
-	.g { background: var(--gold-bg); } .g strong { color: var(--gold); }
-	.t { background: var(--trut-bg); } .t strong { color: var(--trut); }
-	.c { background: var(--truc-bg); } .c strong { color: var(--truc); }
 	.tx { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid var(--border); }
 	.note { font-size: 0.88rem; overflow-wrap: anywhere; }
 	.review h3 { margin: 4px 0 8px; }

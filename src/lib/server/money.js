@@ -3,8 +3,27 @@ import { DAILY_GRANT_TRUGV } from '../units.js';
 import { textIsClean } from '../wordfilter.js';
 import { resolveHandle } from './accounts.js';
 import { LedgerError, canSpendFrom, ownerWalletId, postTransaction, systemWalletId } from './ledger.js';
+import { baseAddress, walletOwner } from './search.js';
+
+const PREFIX_TOKEN = { trug: 'TRUG', trut: 'TRUT', truc: 'TRUC' };
+/**
+ * Who a "To" means: a .tru name (@marcus.tru) or a wallet address. Inside Kingdom Connect the bare address
+ * takes any coin; a prefixed one (TRUt-…) only its own coin. Returns { ownerType, ownerId, name } or null.
+ */
+export async function resolveRecipient(db, to, token) {
+	const text = String(to || '').trim();
+	const address = baseAddress(text);
+	if (address) {
+		const prefix = text.match(/^(TRU[gtc])-/i)?.[1].toLowerCase();
+		if (prefix && PREFIX_TOKEN[prefix] !== token) throw new LedgerError('wrong_prefix', `That address is for ${prefix.replace('tru', 'TRU')} — use the bare address or the ${UNIT_WORD[token]} one`);
+		const w = await walletOwner(db, address);
+		return w ? { ownerType: w.type, ownerId: w.id, name: w.name } : null;
+	}
+	return resolveHandle(db, text);
+}
 
 const MAX_BACKPAY_DAYS = 30;
+const UNIT_WORD = { TRUG: 'TRUgv', TRUT: 'TRUtyu', TRUC: 'TRUcys' };
 
 /**
  * Send a token from a wallet the actor may spend from (their own, or a church or business where they're an
@@ -14,8 +33,8 @@ export async function send(db, { actorId, from = { type: 'person', id: actorId }
 	if (!['TRUG', 'TRUT', 'TRUC'].includes(token)) throw new LedgerError('bad_token', 'Pick TRUgv, TRUtyu or TRUcys');
 	if (typeof amount !== 'bigint' || amount <= 0n) throw new LedgerError('bad_amount', 'Enter an amount above zero');
 	if (memo && !textIsClean(memo)) throw new LedgerError('filtered', "Please reword your note — Kingdom Connect doesn't allow profanity or slurs.");
-	const to = await resolveHandle(db, toHandle);
-	if (!to) throw new LedgerError('no_recipient', `No one has the name @${String(toHandle).replace(/^@/, '').replace(/\.tru$/, '')}.tru`);
+	const to = await resolveRecipient(db, toHandle, token);
+	if (!to) throw new LedgerError('no_recipient', baseAddress(toHandle) ? 'No wallet has that address' : `No one has the name @${String(toHandle).replace(/^@/, '').replace(/\.tru$/, '')}.tru`);
 	const fromWallet = await ownerWalletId(db, from.type, from.id, 'main', token);
 	const toWallet = await ownerWalletId(db, to.ownerType, to.ownerId, 'main', token);
 	if (fromWallet === toWallet) throw new LedgerError('same_wallet', "That's the wallet you're sending from");
@@ -28,7 +47,6 @@ export async function send(db, { actorId, from = { type: 'person', id: actorId }
 	});
 }
 
-const UNIT_WORD = { TRUG: 'TRUgv', TRUT: 'TRUtyu', TRUC: 'TRUcys' };
 /** The words a member sees when a send or love is refused (the app adds the ⚠) */
 export function moneyMessage(e, token = 'TRUG') {
 	if (e?.code === 'insufficient_funds') return `Not enough ${UNIT_WORD[token] || 'funds'} in your wallet`;
@@ -85,4 +103,54 @@ export async function payAllDailyGrants(db) {
 	let paid = 0;
 	for (const r of rows) if (await payDailyGrants(db, r.id)) paid++;
 	return { paid };
+}
+
+// ── Earned TRUgv (file 13): ad earnings wait in their own wallet until the member deposits them ──
+
+/** Move everything in my earned TRUgv wallet into my TRUg wallet, where it can be sent and loved with */
+export async function depositEarned(db, { accountId, idempotencyKey = null }) {
+	const earned = await ownerWalletId(db, 'person', accountId, 'earned', 'TRUG');
+	const main = await ownerWalletId(db, 'person', accountId, 'main', 'TRUG');
+	const amount = BigInt((await db.query(`select amount from balances where wallet_id = $1`, [earned])).rows[0]?.amount ?? 0);
+	if (amount <= 0n) throw new LedgerError('nothing_earned', 'There are no earned TRUgv to deposit yet');
+	await postTransaction(db, {
+		type: 'earned_deposit', actorId: accountId, memo: 'Earned TRUgv deposited', idempotencyKey,
+		entries: [{ walletId: earned, amount: -amount }, { walletId: main, amount }]
+	});
+	return amount;
+}
+
+// ── Who I deal with most (file 13): the Send window lists them first ──
+
+/**
+ * People, churches and businesses I recently messaged or sent money to, most recent first:
+ * [{ type, id, name, handle, at }]
+ */
+export async function recentRecipients(db, meId, limit = 8) {
+	const { rows } = await db.query(
+		`with talked as (
+		   select cm.member_type as type, cm.member_id as id, max(m.sent_at) as at
+		   from messages m join chats c on c.id = m.chat_id and c.kind = 'direct'
+		   join chat_members cm on cm.chat_id = c.id and not (cm.member_type = 'person' and cm.member_id = $1)
+		   where m.kind = 'text' and m.sender_type = 'person' and m.sender_id = $1
+		   group by 1, 2
+		 ), paid as (
+		   select w2.owner_type as type, w2.owner_id as id, max(t.created_at) as at
+		   from ledger_tx t
+		   join ledger_entries e1 on e1.tx_seq = t.seq and e1.amount < 0
+		   join wallets w1 on w1.id = e1.wallet_id and w1.owner_type = 'person' and w1.owner_id = $1
+		   join ledger_entries e2 on e2.tx_seq = t.seq and e2.amount > 0
+		   join wallets w2 on w2.id = e2.wallet_id and w2.owner_type in ('person', 'church', 'business')
+		   where t.type = 'send' and not (w2.owner_type = 'person' and w2.owner_id = $1)
+		   group by 1, 2
+		 ), recent as (
+		   select type, id, max(at) as at from (select * from talked union all select * from paid) x group by 1, 2
+		 )
+		 select r.type, r.id, r.at, h.handle, coalesce(a.display_name, o.name) as name
+		 from recent r join handles h on h.owner_type = r.type and h.owner_id = r.id
+		 left join accounts a on r.type = 'person' and a.id = r.id and a.deleted_at is null
+		 left join organizations o on r.type <> 'person' and o.id = r.id and o.deleted_at is null
+		 where coalesce(a.display_name, o.name) is not null
+		 order by r.at desc limit $2`, [meId, limit]);
+	return rows.map((r) => ({ type: r.type, id: r.id, name: r.name, handle: r.handle, at: new Date(r.at).toISOString() }));
 }

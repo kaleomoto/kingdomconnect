@@ -404,6 +404,22 @@ signer, so private keys never sit in the app's settings.
 - **Wallet addresses:** every member and page has one 17-character address (migration 019).
   TRUg-, TRUt- and TRUc- in front of it name a token; the ⛓ Chain page finds the wallet from any form.
 
+## The wallet
+
+- **Three coins, each with its color:** TRUg in magenta, TRUt in cyan and TRUc in yellow. Their units
+  (TRUgac, TRUgv, TRUtyu, TRUtys, TRUcys, TRUcyu) are explained in the wallet's **Currency key** sheet, and
+  `unitName()` in `src/lib/units.js` always gives a unit its proper capitals ("TRUcys", never "TRUCYS").
+- **One address:** the wallet shows your 17-character address, and the TRUg-, TRUt- and TRUc- forms
+  that apps outside Kingdom Connect need. Inside the app the bare address takes any coin; a prefixed one
+  takes only its own.
+- **Sending:** "To" takes a .tru name or a wallet address. The people, churches and businesses you
+  recently messaged or sent money to are listed first, with their name and @name.tru; tapping one fills
+  in To. A profile's Send money buttons open the Send window with that coin and person filled in.
+- **Earned TRUgv** from ads wait in their own wallet until you tap "Deposit to my TRUg wallet"; after
+  that they can be sent and loved with.
+- **Statements:** "Print statement" opens every transaction in your history with its date and amount,
+  ready to print; "Download statement" saves the same as a CSV file.
+
 ## Sign in with Google and Apple
 
 Members can join and sign in with Google or Apple, and connect either to an existing account on their
@@ -508,7 +524,7 @@ profiles, couple Connect and posts from the marriage); church pages (joining, ta
 roles, the church wallet and donations, live streams and services, deleting and recovery); business pages and storefronts (items in dollars and TRUcoin, escrow,
 disputes, dollar orders); testimonials with pins by plan, prayer requests and the Today row; the bottom bar, the Discover and Me hubs,
 search ranked by nearness, places on a built-in map and wallet addresses on the Chain;
-Connect messages, group chats, chatgroups, notices and reply rate; the wallet with sending, history, daily grants, TRUc withdrawals and deposits; the
+Connect messages, group chats, chatgroups, notices and reply rate; the wallet with sending (to .tru names or addresses), coin colors, the currency key, earned TRUgv deposits, statements, history, daily grants, TRUc withdrawals and deposits; the
 ledger, its nightly checks and its fingerprints on chain; the scheduled jobs.
 
 Next, roughly in spec order: groups (28), the word filter's blocking rules (23), the Jubilee Supply's
