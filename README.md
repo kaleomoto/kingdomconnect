@@ -420,6 +420,31 @@ signer, so private keys never sit in the app's settings.
 - **Statements:** "Print statement" opens every transaction in your history with its date and amount,
   ready to print; "Download statement" saves the same as a CSV file.
 
+## Buying TRUgac and Kingdom Pro
+
+- **Buy TRUgac** (on the TRUg card) takes any dollar amount: $1 = 500 TRUgv, $2,000 = 1 TRUgac. The
+  quick amounts are $1, $5, $25, $100, $500, $2,500 and $5,000. The TRUgv is minted from the TRUg Mint,
+  so it counts toward TRUg's total ever minted, and a purchase stops at the TRUg supply cap.
+- **Credits mode** (no verified ID, or trading isn't open in the member's state) allows up to $2,000 of
+  TRUgac a day. The window shows what's left today and hides quick amounts above $2,000.
+- **Plans** (Me → ⭐ Kingdom Membership): Kingdom Free (10 TRUgv a day), Kingdom Pro ($10/month,
+  170 a day) and Kingdom Pro+ ($25/month, 425 a day). Grants are paid for every day, even days the app
+  wasn't opened (up to 30). Each day pays the rate of the plan that covered it, so days after a plan's
+  period ended pay the free rate. Grants stop at the TRUg supply cap.
+- **Changing plans mid-period** starts a new 30-day period on the new plan. Upgrading credits the
+  difference in daily rates for the days left; switching down pays out the old plan's rate for them.
+- **Cancelling** keeps access until the period ends ("CANCELLING"); "Reactivate Subscription" undoes it.
+- **Renewal terms** (California's automatic renewal law): every buy button shows the price, that it's
+  billed monthly, that it renews until cancelled and where to cancel. Nothing can be subscribed to until
+  the member ticks the box agreeing to automatic renewal, and the confirmation repeats the terms.
+
+**Payments.** A purchase or plan order is written down as pending. TRUgv is minted, or the plan starts,
+only when the payment provider confirms it (`completePurchase` and `completeMembershipOrder` in
+`src/lib/server/purchases.js`; both are safe to call twice). **No card payment provider is connected
+yet**, so on Vercel the Buy and Subscribe buttons say payments aren't connected. For local use and the
+spec, `PAYMENTS_TEST_MODE=true` turns on a test provider that confirms at once with no card. It is
+ignored on Vercel.
+
 ## Sign in with Google and Apple
 
 Members can join and sign in with Google or Apple, and connect either to an existing account on their
@@ -524,11 +549,11 @@ profiles, couple Connect and posts from the marriage); church pages (joining, ta
 roles, the church wallet and donations, live streams and services, deleting and recovery); business pages and storefronts (items in dollars and TRUcoin, escrow,
 disputes, dollar orders); testimonials with pins by plan, prayer requests and the Today row; the bottom bar, the Discover and Me hubs,
 search ranked by nearness, places on a built-in map and wallet addresses on the Chain;
-Connect messages, group chats, chatgroups, notices and reply rate; the wallet with sending (to .tru names or addresses), coin colors, the currency key, earned TRUgv deposits, statements, history, daily grants, TRUc withdrawals and deposits; the
+Connect messages, group chats, chatgroups, notices and reply rate; the wallet with sending (to .tru names or addresses), coin colors, the currency key, earned TRUgv deposits, statements, history, daily grants, TRUc withdrawals and deposits; buying TRUgac and the three membership plans (payments through a test provider until a card provider is connected); the
 ledger, its nightly checks and its fingerprints on chain; the scheduled jobs.
 
 Next, roughly in spec order: groups (28), the word filter's blocking rules (23), the Jubilee Supply's
-account connection and exchange (15), buying credits (14), and the admin panel (25), which will give the TRUc price a screen.
+account connection and exchange (15), connecting a card payment provider for TRUgac and plans (14), and the admin panel (25), which will give the TRUc price a screen.
 
 Open decisions from the spec: whether TRUt becomes an open token; the review limit for large
 withdrawals; and how ID verification works (file 17). Decided: members pay the BNB network fee on

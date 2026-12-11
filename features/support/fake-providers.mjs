@@ -14,6 +14,7 @@ const KEYS = { google: rsaKey('google-test-1'), apple: rsaKey('apple-test-1'), r
 // Apple's client secret is a JWT the server signs with your Sign in with Apple key
 const appleKey = generateKeyPairSync('ec', { namedCurve: 'P-256' });
 export const TEST_ENV = {
+	PAYMENTS_TEST_MODE: 'true', // file 14: purchases complete without a card
 	GOOGLE_CLIENT_ID: 'kingdom-connect-test.apps.googleusercontent.com',
 	GOOGLE_CLIENT_SECRET: 'test-google-secret',
 	APPLE_CLIENT_ID: 'app.kingdomconnect.test',

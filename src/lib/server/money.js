@@ -1,5 +1,4 @@
 // Everyday money moves built on the ledger: sending, daily grants and loves.
-import { DAILY_GRANT_TRUGV } from '../units.js';
 import { textIsClean } from '../wordfilter.js';
 import { resolveHandle } from './accounts.js';
 import { LedgerError, canSpendFrom, ownerWalletId, postTransaction, systemWalletId } from './ledger.js';
@@ -22,7 +21,6 @@ export async function resolveRecipient(db, to, token) {
 	return resolveHandle(db, text);
 }
 
-const MAX_BACKPAY_DAYS = 30;
 const UNIT_WORD = { TRUG: 'TRUgv', TRUT: 'TRUtyu', TRUC: 'TRUcys' };
 
 /**
@@ -78,24 +76,9 @@ export async function withdrawFromOrg(db, { actorId, orgId, token, amount, idemp
 	}
 }
 
-/** Pay a member every daily grant they're owed since their last one (server date), up to 30 days */
-export async function payDailyGrants(db, accountId) {
-	const acct = (await db.query(`select plan, grants_paid_through, current_date::text as today, (current_date - grants_paid_through) as gap from accounts where id = $1 and deleted_at is null`, [accountId])).rows[0];
-	if (!acct) return null;
-	const days = acct.grants_paid_through == null ? 1 : Math.min(Number(acct.gap), MAX_BACKPAY_DAYS);
-	if (days <= 0) return null;
-	const rate = DAILY_GRANT_TRUGV[acct.plan] ?? DAILY_GRANT_TRUGV.free;
-	const amount = rate * BigInt(days);
-	const mint = await systemWalletId(db, 'mint', 'TRUG');
-	const main = await ownerWalletId(db, 'person', accountId, 'main', 'TRUG');
-	const res = await postTransaction(db, {
-		type: 'daily_grant', memo: days === 1 ? 'Daily grant' : `Daily grants for ${days} days`,
-		idempotencyKey: `grant:${accountId}:${acct.today}`,
-		entries: [{ walletId: mint, amount: -amount }, { walletId: main, amount }],
-		within: async (q) => { await q.query(`update accounts set grants_paid_through = current_date where id = $1`, [accountId]); }
-	});
-	return res.duplicate ? null : { days, amount };
-}
+// Daily grants pay each day at the rate of the plan that covered it (file 14), so they live with the plans
+export { payDailyGrants } from './purchases.js';
+import { payDailyGrants } from './purchases.js';
 
 /** For the scheduled job: everyone's grants */
 export async function payAllDailyGrants(db) {

@@ -4,7 +4,8 @@ import { balancesFor, historyFor, LedgerError } from '#lib/server/ledger.js';
 import { send, moneyMessage, amountMessage, depositEarned, recentRecipients } from '#lib/server/money.js';
 import { blockedKeys } from '#lib/server/safety.js';
 import { baseAddress } from '#lib/server/search.js';
-import { CAPS, parseEntry } from '#lib/units.js';
+import { CAPS, parseEntry, QUICK_USD, formatTrugac } from '#lib/units.js';
+import { paymentProvider, buyLimits, parseUsd, startPurchase, completePurchase, NO_PROVIDER } from '#lib/server/purchases.js';
 import { pledgesFor } from '#lib/server/events.js';
 import { pledgeNote } from '#lib/projects.js';
 import { chainConfig, depositAddressFor, listWithdrawals } from '#lib/server/chain/bridge.js';
@@ -24,8 +25,14 @@ export async function load({ locals, url }) {
 	const blocked = await blockedKeys(locals.db, locals.user.id);
 	const recents = (await recentRecipients(locals.db, locals.user.id)).filter((r) => !blocked.has(`${r.type}:${r.id}`));
 	const { wallet_address: address } = (await locals.db.query(`select wallet_address from accounts where id = $1`, [locals.user.id])).rows[0];
+	const limits = await buyLimits(locals.db, locals.user);
 	return {
 		address, recents,
+		buy: {
+			connected: !!paymentProvider(env), ...limits,
+			quick: QUICK_USD.filter((usd) => limits.dailyUsd == null || usd <= limits.dailyUsd),
+			open: url.searchParams.has('buy')
+		},
 		circulation: await circulation(locals.db),
 		adsToday: await adsToday(locals.db, b.TRUG.earned.walletId),
 		balances: {
@@ -97,6 +104,24 @@ export const actions = {
 		}
 		const who = baseAddress(values.to) ? values.to.trim() : `@${values.to.trim().replace(/^@/, '').replace(/\.tru$/, '')}.tru`;
 		return { action: 'send', sent: `${values.amount} ${tokenWord[token]} to ${who}` };
+	},
+	// File 14: buy TRUgac with dollars. The purchase is written down, the provider takes the payment, and
+	// the TRUgv is minted once it's confirmed (the test provider confirms at once).
+	buy: async ({ request, locals }) => {
+		const f = await request.formData();
+		const usd = String(f.get('usd') || '');
+		const cents = parseUsd(usd);
+		if (!cents) return fail(400, { action: 'buy', usd, error: 'Enter an amount to continue' });
+		const provider = paymentProvider(env);
+		if (!provider) return fail(503, { action: 'buy', usd, error: NO_PROVIDER });
+		try {
+			const p = await startPurchase(locals.db, { account: locals.user, usdCents: cents, provider: provider.name });
+			const done = await completePurchase(locals.db, { purchaseId: p.id, providerRef: `test_${p.id}` });
+			return { action: 'buy', bought: formatTrugac(done.trugv), trugv: done.trugv.toString() };
+		} catch (e) {
+			if (e instanceof LedgerError) return fail(400, { action: 'buy', usd, error: e.message });
+			throw e;
+		}
 	},
 	deposit: async ({ request, locals }) => {
 		const f = await request.formData();

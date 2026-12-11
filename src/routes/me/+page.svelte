@@ -12,6 +12,7 @@
 </a>
 <div class="tiles">
 	<a class="tile" href="/wallet"><span>💰 Wallet</span><span class="muted">Balances, sending and history</span></a>
+	<a class="tile" href="/membership"><span>⭐ Kingdom Membership</span><span class="muted">Plans and your daily TRUgv grant</span></a>
 	<a class="tile" href="/projectpool"><span>⏱️ ProjectPool</span><span class="muted">Hours for the community’s projects</span></a>
 	<a class="tile" href="/market"><span>📈 Market</span><span class="muted">Trade TRUtyu and TRUcys</span></a>
 	<a class="tile" href="/chain"><span>⛓ Chain</span><span class="muted">Look up any wallet address</span></a>

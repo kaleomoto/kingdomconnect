@@ -7,7 +7,7 @@
 	import Avatar from '#lib/components/Avatar.svelte';
 	import {
 		AD_EARN_DAILY_TRUGV, AD_EARN_HOURLY_ADS, COIN_COLORS, CURRENCY_KEY, TOKEN_NAME, addressFor,
-		formatCoin, formatEntry, formatTruc, formatTrugac, formatTrutyu, groupDigits
+		formatCoin, formatEntry, formatTruc, formatTrugac, formatTrutyu, formatUsd, groupDigits, TRUGV_PER_CENT
 	} from '#lib/units.js';
 	import { txTitle } from '#lib/tx-labels.js';
 	let { data, form } = $props();
@@ -30,6 +30,17 @@
 	const openSend = (t) => { token = t; sendOpen = true; };
 	const pick = (r) => { to = `@${r.handle}.tru`; document.getElementById('amount')?.focus(); };
 	const focusOnOpen = (node) => { node.querySelector(to ? '#amount' : '#to')?.focus(); };
+
+	// ── The Buy TRUgac sheet (file 14) ──
+	let buyOpen = $state(untrack(() => data.buy.open || form?.action === 'buy' && !!form?.error));
+	let usd = $state(untrack(() => form?.usd ?? ''));
+	let buying = $state(false);
+	/** Whole cents from what's typed, or 0 */
+	const centsOf = (v) => { const m = String(v).replace(/[$,\s]/g, '').match(/^(\d+)(?:\.(\d{1,2}))?$/); return m ? BigInt(m[1]) * 100n + BigInt((m[2] || '').padEnd(2, '0') || '0') : 0n; };
+	const buyTrugv = $derived(centsOf(usd) * TRUGV_PER_CENT);
+	const buyUsd = $derived(Number(centsOf(usd)) / 100);
+	const overLimit = $derived(data.buy.leftUsd != null && buyUsd > data.buy.leftUsd + 1e-9);
+	const bought = $derived(form?.action === 'buy' && form?.bought ? form.bought : null);
 
 	// ── Figures ──
 	const credits = $derived(!data.user.idVerified || !data.user.tradingOpen);
@@ -66,6 +77,8 @@
 	<span class="crumb"><span aria-hidden="true">💰</span> Wallet</span>
 </div>
 <h1>My Wallets</h1>
+{#if bought}<p class="toast" role="status">✅ Bought {bought} TRUgac</p>{/if}
+<a class="plans" href="/membership">{#if data.user.plan === 'pro'}⭐⭐ Kingdom Pro+{:else if data.user.plan === 'basic'}⭐ Kingdom Pro{:else}⭐ Kingdom Membership{/if} <span aria-hidden="true">→</span></a>
 
 <figure class="verse">
 	<blockquote>“Let each man give according as he has determined in his heart; not grudgingly, or under compulsion; for God loves a cheerful giver.”</blockquote>
@@ -93,6 +106,7 @@
 		</div>
 		<div class="acts">
 			<button type="button" class="wbtn ghost" aria-label="Send TRUg" onclick={() => openSend('TRUG')}>Send</button>
+			<button type="button" class="wbtn gold" onclick={() => { usd = ''; buyOpen = true; }}>Buy TRUgac</button>
 		</div>
 	</section>
 
@@ -286,7 +300,53 @@
 	</div>
 {/if}
 
+{#if buyOpen}
+	<div class="scrim" role="presentation" onclick={() => (buyOpen = false)}></div>
+	<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="buy-h" tabindex="-1" onkeydown={(e) => e.key === 'Escape' && (buyOpen = false)}>
+		<form method="POST" action="?/buy" id="buy" aria-labelledby="buy-h" use:enhance={() => { buying = true; return async ({ result, update }) => { await update(); if (result.type === 'success') buyOpen = false; buying = false; }; }}>
+			<div class="sh-head">
+				<h2 id="buy-h">Buy TRUgac</h2>
+				<button type="button" class="x" aria-label="Close" onclick={() => (buyOpen = false)}>×</button>
+			</div>
+			<p class="from">TRUgac = giftable ad credits · $2,000 = 1 TRUgac · $1 = 0.0005 TRUgac · Any amount welcome — fractional TRUgac fully supported.</p>
+			{#if data.buy.dailyUsd != null}
+				<p class="limit" class:over={overLimit} role="note" data-daily-limit={data.buy.dailyUsd} data-left={data.buy.leftUsd}>🔒 Credits mode: up to {formatUsd(data.buy.dailyUsd)} of TRUgac a day · {formatUsd(data.buy.leftUsd)} left today. Credits stay in the app and can't be cashed out.</p>
+			{/if}
+			<div class="quick" role="group" aria-label="Quick amounts">
+				{#each data.buy.quick as q}
+					<button type="button" class="u" aria-pressed={usd === String(q)} style="--c:#fde68a" onclick={() => (usd = String(q))}>${q.toLocaleString('en-US')}</button>
+				{/each}
+			</div>
+			<label class="cap" for="usd">Custom USD amount</label>
+			<input id="usd" name="usd" class="din" inputmode="decimal" placeholder="e.g. 2500" bind:value={usd} required />
+			{#if buyTrugv > 0n && !overLimit}
+				<div class="get" data-buy-preview>
+					<div><span class="k">YOU GET</span><span class="g">{formatTrugac(buyTrugv)} TRUgac</span><span class="k">{groupDigits(buyTrugv)} TRUgv</span></div>
+					<div><span class="k">YOU PAY</span><span class="g">{formatUsd(buyUsd)} USD</span></div>
+				</div>
+			{/if}
+			{#if !data.buy.connected}<p class="derr" role="note">⚠ Card payments aren’t connected yet, so nothing can be bought right now.</p>{/if}
+			{#if form?.action === 'buy' && form?.error}<p class="derr" role="alert">{form.error.startsWith('⚠') ? form.error : `⚠ ${form.error}`}</p>{/if}
+			<button class="go gold" disabled={buying || !data.buy.connected || buyTrugv === 0n}>
+				{#if overLimit}Over today's limit — {formatUsd(data.buy.leftUsd)} left{:else if buyTrugv > 0n}Buy {formatTrugac(buyTrugv)} TRUgac — {formatUsd(buyUsd)} USD{:else}Enter an amount to continue{/if}
+			</button>
+		</form>
+	</div>
+{/if}
+
 <style>
+	.toast { margin: -6px 0 12px; padding: 10px 14px; border-radius: 12px; background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; font-weight: 800; }
+	.plans { display: inline-block; margin: 0 0 12px; padding: 6px 14px; border-radius: 99px; background: #fffbeb; border: 1px solid #fcd34d; color: #92400e; font-weight: 900; font-size: 0.85rem; text-decoration: none; }
+	.wbtn.gold { background: linear-gradient(135deg, #e6a817, #f5c842); color: #fff; border: none; flex: 1 1 56px; }
+	.quick .u { padding: 5px 10px; border-radius: 99px; font-size: 11px; }
+	.quick .u[aria-pressed='true'] { border-color: var(--c); color: var(--c); background: rgba(230, 168, 23, 0.2); }
+	.go.gold { background: linear-gradient(135deg, #e6a817, #f5c842); }
+	.limit { font-size: 0.78rem; font-weight: 800; line-height: 1.45; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 10px; padding: 8px 11px; color: rgba(255, 255, 255, 0.75); }
+	.limit.over { color: #fca5a5; border-color: rgba(239, 68, 68, 0.45); }
+	.quick { display: flex; gap: 5px; flex-wrap: wrap; margin: 4px 0 10px; }
+	.get { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: rgba(230, 168, 23, 0.13); border: 1px solid rgba(230, 168, 23, 0.3); border-radius: 12px; padding: 12px 14px; margin: 10px 0; }
+	.get div { display: flex; flex-direction: column; gap: 2px; }
+	.get .g { font-family: 'Courier New', var(--mono); color: #fde68a; font-weight: 700; font-size: 15px; }
 	.mono, .big, .mid, .tiny, .subs, .addr, .sym, .amt, .who { font-family: 'Courier New', var(--mono); }
 	.crumbs { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
 	.back { padding: 6px 14px; border-radius: 99px; border: 1px solid var(--border); background: #fff; color: var(--text); text-decoration: none; font-weight: 800; font-size: 0.85rem; }

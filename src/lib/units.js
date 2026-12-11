@@ -151,3 +151,25 @@ export const formatTrutyu = (trutys) => fixed(BigInt(trutys), TRUTYS_PER_TRUTYU,
 /** Ad earnings limits (file 18 pays them; the wallet shows today's progress) */
 export const AD_EARN_DAILY_TRUGV = 10_000n;
 export const AD_EARN_HOURLY_ADS = 60;
+
+// ── Buying TRUgac and memberships (file 14) ──
+/** $1 buys 500 TRUgv, so one cent buys 5 */
+export const TRUGV_PER_CENT = TRUGV_PER_USD / 100n;
+/** In credits mode (ID not verified, or trading not open in the member's state) TRUgac purchases stop at this many dollars a day */
+export const CREDITS_MODE_DAILY_USD = 2000;
+/** The Buy TRUgac window's quick amounts, in dollars */
+export const QUICK_USD = [1, 5, 25, 100, 500, 2500, 5000];
+/** A paid plan's period, in days; changing plans mid-period settles the days left */
+export const PLAN_PERIOD_DAYS = 30;
+
+/** The three plans. 'basic' is Kingdom Pro and 'pro' is Kingdom Pro+ (the names the database keeps). */
+export const PLANS = {
+	free: { id: 'free', label: 'Kingdom Free', price: 'Free', usdCents: 0, badge: '', pins: 0, perks: ['All community features', 'Post offers & needs', 'Join churches'] },
+	basic: { id: 'basic', label: 'Kingdom Pro', price: '$10/month', usdCents: 1000, badge: '⭐', pins: 1, perks: ['⭐ badge', '1 pinned testimonial', 'Priority in feed'] },
+	pro: { id: 'pro', label: 'Kingdom Pro+', price: '$25/month', usdCents: 2500, badge: '⭐⭐', pins: 3, perks: ['⭐⭐ badge', '3 pinned testimonials', 'Priority in feed', 'Church spotlight'] }
+};
+/** The automatic-renewal terms shown next to every buy button and repeated in the confirmation */
+export const renewalTerms = (/** @type {{price: string}} */ p) =>
+	`${p.price}, billed monthly. Renews automatically each month at this price until you cancel. Cancel anytime under Me → Kingdom Membership; you keep access until the end of the month you paid for.`;
+/** "$2,000", "$12.50" */
+export const formatUsd = (/** @type {number} */ usd) => `$${usd.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;

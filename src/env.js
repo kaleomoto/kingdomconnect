@@ -22,6 +22,7 @@ export const variables = defineEnvVars({
 	LOCAL_UNLOCKED_SIGNERS: optional('true: sign with the local test chain’s unlocked accounts (chain 31337 only)'),
 	DEV_BRIDGE_PRIVATE_KEY: optional('Testnet only. The live app signs through a key management service.'),
 	DEV_ANCHOR_PRIVATE_KEY: optional('Testnet only. The live app signs through a key management service.'),
+	PAYMENTS_TEST_MODE: optional('true: TRUgac and plans are paid by a test provider that confirms at once, with no card. Local use and the spec only; ignored on Vercel. Empty: purchases wait for a card payment provider.'),
 	APP_ORIGIN: optional('This site’s address, e.g. https://kingdomconnect.app, used in Google and Apple redirect URLs. Default: the request’s own origin'),
 	GOOGLE_CLIENT_ID: optional('Google sign-in: the OAuth client ID from Google Cloud'),
 	GOOGLE_CLIENT_SECRET: optional('Google sign-in: the OAuth client secret'),
