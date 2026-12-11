@@ -108,7 +108,8 @@ await step('Bob joins and loves Alice’s testimony with 5 TRUgv', async () => {
 });
 
 await step('Bob’s wallet shows 10 − 5 = 5 TRUgv and the love in history', async () => {
-	await b.getByRole('link', { name: 'Wallet' }).click();
+	await b.getByRole('link', { name: 'Me', exact: true }).click();
+	await b.getByRole('link', { name: /💰 Wallet/ }).click();
 	await b.waitForURL(/\/wallet$/);
 	assert.equal(await balance(b, 'TRUG'), '5 TRUgv');
 	await b.locator('[data-tx]').filter({ hasText: 'Love' }).filter({ hasText: '−5 TRUgv' }).waitFor();

@@ -11,7 +11,7 @@
 
 <svelte:head><title>Activity · Kingdom Connect</title></svelte:head>
 
-<h1>Activity</h1>
+<h1>🔔 Activity</h1>
 {#each data.items as n (n.id)}
 	<a class="card item" class:unread={n.unread} href={n.href} data-notification={n.kind}>
 		<span class="icon" aria-hidden="true">{n.kind === 'tag' ? '@' : n.kind === 'marriage' ? '💍' : n.kind === 'live' ? '🔴' : n.kind === 'prayer' ? '🙏' : n.kind === 'testimonial' ? '💬' : '↩️'}</span>

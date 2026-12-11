@@ -382,6 +382,28 @@ signer, so private keys never sit in the app's settings.
   Nothing from anyone I blocked shows. Tapping a bubble opens the Today viewer: tap the right or left
   side, or press → and ←, to move through it.
 
+## Getting around: the bottom bar, search and places
+
+- **The bottom bar** has five places: Home (the feed), Discover, Post (opens the composer), Connect and Me.
+  Every page belongs to one of them, so tapping the place you're in goes back to its main page. The header
+  keeps 🔍 Search, 🔔 Activity, your @name and Sign out. Pages open at the top; going back to the feed
+  returns to where you were.
+- **Discover** holds finding things: search, ⛪ Churches, 🏢 Businesses, 📅 Calendar, 🤝 Match and projects.
+  **Me** holds your own: your profile, 💰 Wallet, ⏱️ ProjectPool, 📈 Market, ⛓ Chain and Help & Support,
+  plus 🛡 Admin for admins, with how many church claims, petitions and storefront disputes wait for review.
+  ProjectPool and the Market have placeholder pages until their own files (16 and 19) are built.
+- **Search** (`/search`) looks through people, churches, businesses, store items and posts at once, nearest
+  first: your city, then the rest of your state, then your country, then everywhere else and unknown places.
+  - With nothing typed, it shows what's **Near You** (your city and state).
+  - Members with no city or state are asked to add one. Nothing from anyone you blocked appears.
+- **Places** come from a built-in map, copied from the prototype (`src/lib/geo-data.js`), so no outside
+  service is needed. The **Near** box takes a city, "City, ST", a US ZIP code, a Canadian postal code,
+  a state or a country, and sorts results by distance from it.
+  - A state or country lists only what is inside it; a country is measured from its main city.
+  - A town that isn't on the map is measured from its state's centre, and those distances show "≈".
+- **Wallet addresses:** every member and page has one 17-character address (migration 019).
+  TRUg-, TRUt- and TRUc- in front of it name a token; the ⛓ Chain page finds the wallet from any form.
+
 ## Sign in with Google and Apple
 
 Members can join and sign in with Google or Apple, and connect either to an existing account on their
@@ -484,7 +506,8 @@ filters, views, fulfilled needs) and loves; comments, replies, @tags, notificati
 posts; events, RSVPs, the calendar and projects with backing and dollar pledges; married couples (linked
 profiles, couple Connect and posts from the marriage); church pages (joining, tabs, claims,
 roles, the church wallet and donations, live streams and services, deleting and recovery); business pages and storefronts (items in dollars and TRUcoin, escrow,
-disputes, dollar orders); testimonials with pins by plan, prayer requests and the Today row;
+disputes, dollar orders); testimonials with pins by plan, prayer requests and the Today row; the bottom bar, the Discover and Me hubs,
+search ranked by nearness, places on a built-in map and wallet addresses on the Chain;
 Connect messages, group chats, chatgroups, notices and reply rate; the wallet with sending, history, daily grants, TRUc withdrawals and deposits; the
 ledger, its nightly checks and its fingerprints on chain; the scheduled jobs.
 
