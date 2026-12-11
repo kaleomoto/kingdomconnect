@@ -248,8 +248,8 @@ signer, so private keys never sit in the app's settings.
 
 ## Events, the calendar and projects
 
-- An event post has a title, a date, a start time and, if wanted, an end time, a venue, an address and
-  a capacity. Its card shows the date as "Fri, Dec 11, 2026"; older events whose date was typed keep it
+- An event post has a title, a date, a start time and a description and, if wanted, an end time, a
+  venue, an address and a capacity. A project needs a description too. Its card shows the date as "Fri, Dec 11, 2026"; older events whose date was typed keep it
   as typed. Members RSVP once ("📅 RSVP" → "✅ Going!"), and a full event shows "🔒 Full" and takes no
   more. The host (or the page's admins) decides whether everyone can see who's going.
 - The calendar (`/calendar`, from Discover in the header) shows a month with dots on days that have

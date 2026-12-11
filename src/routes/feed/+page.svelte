@@ -30,7 +30,7 @@
 	let ev = $state({ title: '', date: '', start: '', end: '', capacity: '', venue: '', address: '' });
 	let pr = $state({ title: '', goal: '', currency: 'TRUgv' });
 	const goalN = $derived(whole(pr.goal));
-	const detailsOk = $derived(type === 'event' ? !!(ev.title.trim() && ev.date && ev.start.trim()) : type === 'project' ? !!(pr.title.trim() && goalN && goalN > 0n) : !!content.trim());
+	const detailsOk = $derived(!!content.trim() && (type === 'event' ? !!(ev.title.trim() && ev.date && ev.start.trim()) : type === 'project' ? !!(pr.title.trim() && goalN && goalN > 0n) : true));
 	const ready = $derived(detailsOk && clean && textIsClean(`${ev.title} ${ev.venue} ${ev.address} ${pr.title}`) && boostOk && !photoError);
 
 	function pickPhoto(e) {

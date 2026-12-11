@@ -44,10 +44,10 @@ async function speaksFor(q, actorId, orgId, roles = ['admin', 'moderator']) {
 export async function createPost(db, { actorId, as = null, type = 'post', content, photo = null, boost = null, event = null, project = null }) {
 	content = String(content || '').trim();
 	if (!POST_TYPES.includes(type)) throw new PostError('type', 'Pick a post type');
-	// Events and projects carry their own title, date or goal (file 05); their description is optional
+	// Events and projects also carry a title, a date or a goal (file 05); every post needs a description
 	const ev = type === 'event' ? checkEvent(event) : null;
 	const pr = type === 'project' ? checkProject(project) : null;
-	if (!content && !ev && !pr) throw new PostError('empty', 'Write something first');
+	if (!content) throw new PostError('empty', ev ? 'Describe your event' : pr ? 'Describe your project' : 'Write something first');
 	if (content.length > 5000) throw new PostError('long', 'Posts can be up to 5,000 characters');
 	if (!textIsClean(content)) throw new PostError('filtered', filterMessage(blockedWordsInAll(content)));
 	const author = as ? { type: as.type, id: as.id } : { type: 'person', id: actorId };

@@ -21,7 +21,7 @@ const give = async (type, id, token, amount) => postTransaction(db, {
 });
 const balance = async (type, id, token) => BigInt((await db.query(
 	`select coalesce(sum(e.amount), 0)::text as n from ledger_entries e where e.wallet_id = $1`, [await ownerWalletId(db, type, id, 'main', token)])).rows[0].n);
-const project = (actorId, title, goal, currency, as = null) => createPost(db, { actorId, as, type: 'project', content: '', project: { title, goal, currency } });
+const project = (actorId, title, goal, currency, as = null) => createPost(db, { actorId, as, type: 'project', content: 'Help us', project: { title, goal, currency } });
 
 before(async () => { db = await prepareDatabase(await openDatabase({ dataDir: 'memory' }), await readMigrations()); });
 after(() => db.close());
@@ -31,13 +31,15 @@ test('event dates: picked days read "Fri, Dec 11, 2026"; typed ones show as type
 	assert.equal(eventDate('Second Sunday in May'), 'Second Sunday in May');
 });
 
-test('an event needs a title, a date and a start time; its description may be empty', async () => {
+test('an event needs a title, a date, a start time and a description, and so does a project', async () => {
 	const host = await person('Host');
 	await assert.rejects(createPost(db, { actorId: host.id, type: 'event', content: '', event: { title: 'Picnic', start: '1:00 PM' } }), (e) => e.code === 'date');
 	await assert.rejects(createPost(db, { actorId: host.id, type: 'event', content: '', event: { date: '2026-12-11', start: '1:00 PM' } }), (e) => e.code === 'title');
 	await assert.rejects(createPost(db, { actorId: host.id, type: 'event', content: '', event: { title: 'Picnic', date: '2026-12-11' } }), (e) => e.code === 'start');
 	await assert.rejects(createPost(db, { actorId: host.id, type: 'post', content: '' }), /Write something/);
-	const { id } = await createPost(db, { actorId: host.id, type: 'event', content: '', event: { title: 'Picnic', date: '2026-12-11', start: '1:00 PM', capacity: '2' } });
+	await assert.rejects(createPost(db, { actorId: host.id, type: 'event', content: ' ', event: { title: 'Picnic', date: '2026-12-11', start: '1:00 PM' } }), /Describe your event/);
+	await assert.rejects(createPost(db, { actorId: host.id, type: 'project', content: '', project: { title: 'Van', goal: '100', currency: 'TRUgv' } }), /Describe your project/);
+	const { id } = await createPost(db, { actorId: host.id, type: 'event', content: 'Bring a blanket', event: { title: 'Picnic', date: '2026-12-11', start: '1:00 PM', capacity: '2' } });
 	const post = await getPost(db, { postId: id, viewerId: host.id });
 	assert.equal(post.event.title, 'Picnic');
 	assert.equal(post.event.date, '2026-12-11');

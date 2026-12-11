@@ -28,7 +28,7 @@ const sheet = (page) => page.getByRole('dialog');
 
 // ── Events ──
 
-async function postEvent(world, { by, title = 'Youth night', date = '2026-12-11', dateText, start = '6:00 PM', end = '9:00 PM', venue, address, capacity, content = '' }) {
+async function postEvent(world, { by, title = 'Youth night', date = '2026-12-11', dateText, start = '6:00 PM', end = '9:00 PM', venue, address, capacity, content = 'All are welcome — bring a friend.' }) {
 	const author = by ?? world.me;
 	const r = await createPost(await world.db(), { actorId: author.id, type: 'event', content, event: { title, date: dateText ? null : date, dateText, start, end, venue, address, capacity } });
 	world.event = { id: r.id, title };
@@ -42,6 +42,7 @@ async function fillEvent(world, { title, date, start, end }) {
 	if (date) await form.getByLabel('Date').fill(date);
 	if (start) await form.getByLabel('Start time').fill(start);
 	if (end) await form.getByLabel('End time').fill(end);
+	await form.getByLabel('Share with the community').fill('All are welcome — bring a friend.');
 	world.event = { title };
 	return form;
 }
@@ -76,7 +77,7 @@ When('I create an event without a date', async function () {
 Then("the event can't be posted", async function () {
 	assert.equal(await this.eventForm.getByRole('button', { name: 'Post', exact: true }).isDisabled(), true);
 	// The server refuses it too, if the page's check is skipped
-	await assert.rejects(createPost(this._db, { actorId: this.me.id, type: 'event', content: '', event: { title: 'Prayer walk', start: '7:00 AM' } }), /date/);
+	await assert.rejects(createPost(this._db, { actorId: this.me.id, type: 'event', content: 'Walk with us', event: { title: 'Prayer walk', start: '7:00 AM' } }), /date/);
 	assert.equal((await this._db.query(`select count(*)::int as n from posts where type = 'event'`)).rows[0].n, 0);
 });
 
