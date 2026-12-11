@@ -9,9 +9,10 @@ import { createPost, lovePost } from '../../src/lib/server/posts.js';
 import { payDailyGrants } from '../../src/lib/server/money.js';
 import { setItems, setLocation } from '../../src/lib/server/match.js';
 import {
-	churchMembers, churchesOf, jpegSize, photoBytes, pinAt, profileByHandle, setChurches, setPhoto, stopSupporting, supportList, supportersOf, updateProfile
+	addSupport, churchMembers, churchesOf, jpegSize, photoBytes, pinAt, profileByHandle, setChurches, setPhoto, stopSupporting, supportList, supportersOf, updateProfile
 } from '../../src/lib/server/profiles.js';
 import { CHURCH_MAX, PIN_MAX } from '../../src/lib/profile-rules.js';
+import { FEED_TABS } from '../../src/lib/feed-rules.js';
 
 const HONOLULU = { city: 'Honolulu', region: 'HI', country: 'US' };
 
@@ -441,15 +442,23 @@ Then("I can't pin another one", async function () {
 // File 03: blocked accounts' posts stay out of my feed (the feed's Offers and Needs tabs come with file 03)
 Then("none of Marcus's posts appear in any feed tab", async function () {
 	const priya = await this.person('Priya');
-	for (const [type, content] of [['post', 'Marcus here: worship night Friday'], ['offer', 'Marcus offers free guitar lessons'], ['need', 'Marcus needs a ride to church']]) {
+	for (const [type, content] of [['post', 'Marcus here: worship night Friday'], ['offer', 'Marcus offers free guitar lessons'], ['need', 'Marcus needs car rides to church']]) {
 		await createPost(this._db, { actorId: this.blockedOne.id, type, content });
 	}
 	await createPost(this._db, { actorId: priya.id, content: 'Priya here: potluck after service' });
-	const page = await openAs(this, '/feed');
+	// Marcus would show in every tab: I support him, he supports me, we share a church and a city, and his need fits my offer
+	const db = this._db, church = await this.org('Grace Community Church');
+	await setLocation(db, this.me.id, HONOLULU); await setLocation(db, this.blockedOne.id, HONOLULU); await setLocation(db, priya.id, HONOLULU);
+	await setChurches(db, this.me.id, [church.id]); await setChurches(db, this.blockedOne.id, [church.id]);
+	await addSupport(db, this.me.id, 'person', this.blockedOne.id); await addSupport(db, this.blockedOne.id, 'person', this.me.id);
+	await setItems(db, { actorId: this.me.id, kind: 'offer', items: ['car rides'] });
 	this.acted = true;
-	await page.getByText('Priya here: potluck after service').waitFor();
-	assert.equal(await page.getByText(/^Marcus (here|offers|needs)/).count(), 0);
-	assert.equal(await page.locator(`article.post a[href="/u/${this.blockedOne.handle}"]`).count(), 0);
+	for (const tab of FEED_TABS) {
+		const page = await openAs(this, tab.id === 'foryou' ? '/feed' : `/feed?tab=${tab.id}`);
+		if (['foryou', 'nearby'].includes(tab.id)) await page.getByText('Priya here: potluck after service').waitFor();
+		assert.equal(await page.getByText(/^Marcus (here|offers|needs)/).count(), 0, `the ${tab.label} tab`);
+		assert.equal(await page.locator(`article.post a[href="/u/${this.blockedOne.handle}"]`).count(), 0, `the ${tab.label} tab`);
+	}
 });
 
 // ── The more-options menu: blocking (file 23) and reporting fraud (file 20) ──

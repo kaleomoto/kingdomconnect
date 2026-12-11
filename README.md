@@ -62,7 +62,8 @@ src/lib/server/ledger.js      The double-entry ledger: postTransaction, balances
 src/lib/server/money.js       Sending, daily grants, church and business withdrawals
 src/lib/server/accounts.js    Sign-up, sign-in, sessions, .tru names, churches, businesses and roles
 src/lib/server/oauth.js       Sign in with Google and Apple: identity tokens, connecting, joining
-src/lib/server/posts.js       Posts, the feed and loves
+src/lib/server/posts.js       Posts, the feed's tabs and ranking, photos, boosts, views, fulfilled needs and loves
+src/lib/feed-rules.js         The feed's post types, tabs, sorts and filters, shared by the browser and the server
 src/lib/server/match.js       MatchConnect: offers and needs, scores, groups by place
 src/lib/server/messages.js    Connect: 1:1 and group chats, chatgroups, favorites, notices, reply rate
 src/lib/server/safety.js      Blocking, and reports of time or money fraud
@@ -196,6 +197,29 @@ signer, so private keys never sit in the app's settings.
 - Not built yet from file 23: keeping blocked people out of group chats and chatgroups, and showing
   their tags as plain text.
 
+## The home feed
+
+- Posts come in five kinds besides a plain post: ✦ Offer, ◎ Need, 🙏 Testimony, 📅 Event and 🚀 Project
+  (events' dates and projects' funding come with file 05). A post can carry one photo under 4 MB
+  (JPEG, PNG, WebP or GIF, checked by its first bytes), served at `/post-photo/{id}` to members only.
+- A post can be boosted as it's made: the budget leaves the author's wallet into the Ad Budget Escrow
+  in the same ledger transaction that makes the post, with a price per view. Deleting the post refunds
+  what's left. Spending the budget on views, and campaigns, come with file 18.
+- Members delete only their own posts (a page's posts, its admins). Deleted posts are hidden, not
+  erased. Needs can be ticked "Need fulfilled" by their poster or the page's admins, and everyone then
+  sees "✓ Need fulfilled".
+- Tabs: For you, Supporting, Supporters, My church, Nearby (widening to the state when the city is
+  quiet) and Needs & offers (open needs and offers that fit what you offer or need, with the reason).
+  For you sorts by ✨ Top; the others by 🕒 Latest. Filters pick one kind of post, or fulfilled needs.
+- Top ranks by people, not money: each person who loved a post counts once, new accounts count 0.1–0.6
+  (an ID-verified one at least 0.8), inactive ones a quarter, and loves from one circle (a church, or
+  else a city) count 1, ÷√2, ÷√3, …. A boost with budget left lifts a post, and events and projects
+  get a small lift. The weights are `LOVE_RULES` in `src/lib/server/posts.js`.
+- A view counts once per person per post, after it's been half on screen for a moment; the poster's
+  own looks never count.
+- Not built: the prototype's simulated replies from matching members (file 03's last rule), which the
+  real app leaves to real people.
+
 ## Sign in with Google and Apple
 
 Members can join and sign in with Google or Apple, and connect either to an existing account on their
@@ -289,8 +313,8 @@ a password, Google or Apple; optional profile setup after joining, with church p
 spot; profiles (photo, bio, job, website, churches, place, time zone), Supporters and Supporting
 from loves, with up to 100 numbered pins on each list; MatchConnect (offers and needs, match scores,
 city, state, country and app-wide groups); church and
-business roles (admin, moderator, treasurer), with treasurers able to withdraw and send; the feed with
-posts and loves; Connect messages, group chats, chatgroups, notices and reply rate; the wallet with sending, history, daily grants, TRUc withdrawals and deposits; the
+business roles (admin, moderator, treasurer), with treasurers able to withdraw and send; the home feed (five kinds of post, photos, boosts, tabs, Top and Latest,
+filters, views, fulfilled needs) and loves; Connect messages, group chats, chatgroups, notices and reply rate; the wallet with sending, history, daily grants, TRUc withdrawals and deposits; the
 ledger, its nightly checks and its fingerprints on chain; the scheduled jobs.
 
 Next, roughly in spec order: comments and sharing (04), churches' and
