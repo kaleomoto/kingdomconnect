@@ -75,7 +75,7 @@
 	{#if content && !clean}<p class="error" role="alert" data-filter-note>Please reword that — Kingdom Connect doesn't allow profanity or slurs.</p>{/if}
 
 	{#if photoPreview}
-		<div class="preview"><img src={photoPreview} alt="Your selected image" /><button type="button" class="link" onclick={clearPhoto}>Remove photo</button></div>
+		<div class="preview"><img src={photoPreview} alt="Ready to post" /><button type="button" class="link" onclick={clearPhoto}>Remove photo</button></div>
 	{/if}
 	{#if photoError}<p class="error" role="alert">{photoError}</p>{/if}
 

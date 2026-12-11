@@ -1,9 +1,12 @@
-<!-- A post in the feed or on a profile (file 03) -->
+<!-- A post in the feed or on a profile (file 03), with its comments and sharing (file 04) -->
 <script>
 	import { enhance } from '$app/forms';
 	import Avatar from './Avatar.svelte';
 	import { TYPE_LABEL, TYPE_ICON } from '#lib/feed-rules.js';
 	import { watchView } from '#lib/views.js';
+	import RichText from './RichText.svelte';
+	import Comments from './Comments.svelte';
+	import ShareSheet from './ShareSheet.svelte';
 	let { post, loveAmounts = ['1', '5', '10', '25'], action = '/feed?/love', actionBase = '/feed' } = $props();
 	const ago = (iso) => {
 		const s = Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
@@ -17,9 +20,12 @@
 	let menuOpen = $state(false);
 	let confirming = $state(false);
 	let el = $state();
+	let sharing = $state(false);
+	let status = $state(null); // { text, kind } from this post's comments, gifts and shares
+	const say = (text, kind = 'ok') => { status = { text, kind }; };
 	// Others' posts count a view once they've been on screen; the poster's own looks never count
 	$effect(() => (el && !post.mine ? watchView(el, post.id) : undefined));
-	const profileHref = $derived(post.authorType === 'person' ? `/u/${post.authorHandle}` : null);
+	const profileHref = $derived(post.authorHandle ? `/${post.authorType === 'person' ? 'u' : 'org'}/${post.authorHandle}` : null);
 </script>
 
 <article class="card post" data-post-id={post.id} data-post-type={post.type} bind:this={el}>
@@ -57,7 +63,7 @@
 		<span class="type {post.type}" data-post-label>{TYPE_ICON[post.type]} {TYPE_LABEL[post.type]}</span>
 	{/if}
 	{#if post.match}<p class="match" data-match-reason>{post.match}</p>{/if}
-	<p class="content">{post.content}</p>
+	<p class="content"><RichText text={post.content} tags={post.tags ?? {}} /></p>
 	{#if post.photo}<img class="photo" src={post.photo} alt="" loading="lazy" data-post-photo />{/if}
 	{#if post.boost}
 		<p class="boostline muted" data-boost>🚀 Boost: {n(post.boost.budget)} TRUgv budget · {n(post.boost.bid)} TRUgv per view · {n(post.boost.left)} left</p>
@@ -84,8 +90,14 @@
 				{/each}
 			</form>
 		{/if}
+		<button type="button" class="share" onclick={() => (sharing = true)} aria-haspopup="dialog">↗ Share</button>
 	</footer>
+	{#if status}<p class={status.kind === 'error' ? 'error' : 'ok'} role={status.kind === 'error' ? 'alert' : 'status'}>{status.text}</p>{/if}
+	<Comments {post} {actionBase} onstatus={say} />
 </article>
+{#if sharing}
+	<ShareSheet {post} onclose={() => (sharing = false)} ondone={(text) => { sharing = false; say(text); }} />
+{/if}
 
 <style>
 	.post { position: relative; }
@@ -115,6 +127,7 @@
 	.content { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 12px; font-size: 1rem; }
 	.photo { display: block; width: 100%; max-height: 520px; object-fit: cover; border-radius: 12px; margin: 0 0 12px; background: var(--panel); }
 	.boostline { font-size: 0.75rem; font-weight: 700; margin: -4px 0 10px; }
+	.share { margin-left: auto; background: none; border: none; font: 800 0.8rem var(--font); color: var(--teal-dk); cursor: pointer; padding: 4px 0; }
 	.fulfill { margin: 0 0 12px; border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
 	.fulfill.done { background: #f0fdf4; border-color: #16a34a55; }
 	.fulfill label { display: flex; gap: 10px; align-items: center; cursor: pointer; }

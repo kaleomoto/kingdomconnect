@@ -62,7 +62,7 @@ Then('$1 buys {int} TRUgv', function (n) { assert.equal(TRUGV_PER_USD, BigInt(n)
 Then(/^1 TRUgac costs \$([\d,]+)$/, function (usd) { assert.equal(TRUGV_PER_TRUGAC / TRUGV_PER_USD, BigInt(usd.replace(/,/g, ''))); });
 
 // ── Sending ──
-When(/^I send "?([\d,.]+)"? (TRUgv|TRUtyu|TRUcys|TRUt|TRUc) to (.+)$/, async function (n, unit, to) {
+When(/^I send "?([\d,.]+)"? (TRUgv|TRUtyu|TRUcys|TRUt|TRUc) to (?!that comment$)(?!\w+'s (?:comment|reply)$)(.+)$/, async function (n, unit, to) {
 	await sendLikeTheWallet(this, { unit, text: n, to, from: this.paying || undefined });
 	if (this.error) throw this.error instanceof Error ? this.error : new Error(this.message);
 });

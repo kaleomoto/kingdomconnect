@@ -64,6 +64,9 @@ src/lib/server/accounts.js    Sign-up, sign-in, sessions, .tru names, churches, 
 src/lib/server/oauth.js       Sign in with Google and Apple: identity tokens, connecting, joining
 src/lib/server/posts.js       Posts, the feed's tabs and ranking, photos, boosts, views, fulfilled needs and loves
 src/lib/feed-rules.js         The feed's post types, tabs, sorts and filters, shared by the browser and the server
+src/lib/server/comments.js    Comments and replies, commenting as a church or business, TRUgv to comments
+src/lib/server/tags.js        @tags: who they point at, suggestions, notifications
+src/lib/tags.js               Finding @tags in text and ranking suggestions, shared by the browser and the server
 src/lib/server/match.js       MatchConnect: offers and needs, scores, groups by place
 src/lib/server/messages.js    Connect: 1:1 and group chats, chatgroups, favorites, notices, reply rate
 src/lib/server/safety.js      Blocking, and reports of time or money fraud
@@ -220,6 +223,27 @@ signer, so private keys never sit in the app's settings.
 - Not built: the prototype's simulated replies from matching members (file 03's last rule), which the
   real app leaves to real people.
 
+## Comments, @tags and sharing
+
+- Posts have comments, and comments have replies (one level; a reply to a reply joins the same
+  comment). Writers delete their own. A filtered word keeps the Post button off and Enter does nothing.
+- Comments and replies can be sent TRUgv, like loves: it goes to the writer (who gains you as a
+  supporter) or to a church's or business's wallet, never to your own comment.
+- Admins and moderators of a church or business can pick it in the header's "Paying & commenting as"
+  picker and comment as the page. The comment shows the page as its writer, and the database still
+  records who wrote it. Paying from a page's wallet this way comes with files 09, 10 and 22.
+- Typing @ suggests accounts: an exact .tru name first, then people you support or talk with, then by
+  how well the name matches. ↑/↓ move, Enter or Tab tags, Esc closes. Tags link in posts, comments,
+  replies and Connect messages, always to whoever has the name now; unknown, deleted and blocked
+  accounts stay plain text, and email addresses are never tags. Being tagged, or getting a reply,
+  shows in Activity (🔔), which opens the post.
+- ↗ Share sends a post as a card into Connect: to people you support or talk with, to a group chat
+  (once), or to a chatgroup (each of its chats), with an optional note. It also gives the post's link
+  (`<app address>/#p.<postId>.<your name>`) to copy, and links for Messages, WhatsApp, Email,
+  Facebook, X and Telegram.
+- Church and business tags open a small page at `/org/<name>` with the page's posts until files 09
+  and 10 bring the full pages.
+
 ## Sign in with Google and Apple
 
 Members can join and sign in with Google or Apple, and connect either to an existing account on their
@@ -314,10 +338,11 @@ spot; profiles (photo, bio, job, website, churches, place, time zone), Supporter
 from loves, with up to 100 numbered pins on each list; MatchConnect (offers and needs, match scores,
 city, state, country and app-wide groups); church and
 business roles (admin, moderator, treasurer), with treasurers able to withdraw and send; the home feed (five kinds of post, photos, boosts, tabs, Top and Latest,
-filters, views, fulfilled needs) and loves; Connect messages, group chats, chatgroups, notices and reply rate; the wallet with sending, history, daily grants, TRUc withdrawals and deposits; the
+filters, views, fulfilled needs) and loves; comments, replies, @tags, notifications and sharing
+posts; Connect messages, group chats, chatgroups, notices and reply rate; the wallet with sending, history, daily grants, TRUc withdrawals and deposits; the
 ledger, its nightly checks and its fingerprints on chain; the scheduled jobs.
 
-Next, roughly in spec order: comments and sharing (04), churches' and
+Next, roughly in spec order: events and projects (05), churches' and
 businesses' pages (09, 10), groups (28), the word filter's blocking rules (23), the Jubilee Supply's
 account connection and exchange (15), buying credits (14), and the admin panel (25), which will give the TRUc price a screen.
 

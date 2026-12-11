@@ -5,6 +5,7 @@ import { blockedWordsInAll, filterMessage } from '../wordfilter.js';
 import { clockIn, zoneOf } from '../time-zones.js';
 import { resolveHandle } from './accounts.js';
 import { photoUrl } from './profiles.js';
+import { resolveTags, notifyTags } from './tags.js';
 
 export class ChatError extends Error {
 	constructor(code, message) {
@@ -180,16 +181,17 @@ async function myRow(q, chatId, meId) {
 	return r;
 }
 
-/** Send a message as a person. Returns the new message's id. */
-export async function sendMessage(db, { chatId, senderId, body }) {
-	const text = cleanBody(body);
+/** Send a message as a person, or share a post (with a note, or none). Returns the new message's id. */
+export async function sendMessage(db, { chatId, senderId, body, postId = null }) {
+	const text = postId && !String(body ?? '').trim() ? null : cleanBody(body);
 	return db.transaction(async (tx) => {
 		const me = await myRow(tx, chatId, senderId);
 		if (me.kind === 'notice') throw new ChatError('notice', 'Notices from Kingdom Connect can’t be answered here.');
 		if (me.left_at) throw new ChatError('left', 'You left this group, so you can’t send messages in it.');
 		const id = (await tx.query(
-			`insert into messages (chat_id, kind, sender_type, sender_id, body) values ($1, 'text', 'person', $2, $3) returning id`,
-			[chatId, senderId, text])).rows[0].id;
+			`insert into messages (chat_id, kind, sender_type, sender_id, body, post_id) values ($1, 'text', 'person', $2, $3, $4) returning id`,
+			[chatId, senderId, text, postId])).rows[0].id;
+		if (text) await notifyTags(tx, { text, actor: { type: 'person', id: senderId }, actorId: senderId, where: 'a message', chatId });
 		await tx.query(`update chats set last_message_at = now() where id = $1`, [chatId]);
 		// A new message brings the chat back for anyone who had cleared it but is still in it
 		await tx.query(`update chat_members set removed_at = null where chat_id = $1 and left_at is null`, [chatId]);
@@ -369,7 +371,7 @@ export async function chatView(db, { chatId, meId }) {
 	const me = await myRow(db, chatId, meId);
 	const members = await membersOf(db, chatId);
 	const msgs = (await db.query(
-		`select id, kind, sender_type, sender_id, body, event, sent_at from messages
+		`select id, kind, sender_type, sender_id, body, event, sent_at, post_id from messages
 		 where chat_id = $1 and ($2::timestamptz is null or sent_at <= $2::timestamptz)
 		 order by sent_at, id`, [chatId, me.left_at])).rows;
 	const noteIds = msgs.filter((m) => m.kind === 'note').flatMap((m) => [m.event.by, ...(m.event.members || [])]);
@@ -380,6 +382,8 @@ export async function chatView(db, { chatId, meId }) {
 	]);
 	const others = members.filter((m) => !(m.member_type === 'person' && m.member_id === meId));
 	const peer = me.kind === 'direct' ? who.get(key(others[0]?.member_type, others[0]?.member_id)) : null;
+	const cards = await postCards(db, msgs.filter((m) => m.post_id).map((m) => m.post_id));
+	const tags = await resolveTags(db, msgs.filter((m) => m.body).map((m) => m.body), meId);
 	const meZone = who.get(key('person', meId))?.zone ?? null;
 	const current = others.filter((m) => !m.left_at);
 	const title = me.kind === 'notice' ? NOTICE_SENDER
@@ -406,8 +410,12 @@ export async function chatView(db, { chatId, meId }) {
 			const sender = who.get(key(m.sender_type, m.sender_id));
 			// One-to-one: the sender's clock and the receiver's. Groups: the sender's and mine.
 			const receiverZone = me.kind === 'direct' ? (mine ? peer?.zone : meZone) : mine ? null : meZone;
-			return { id: m.id, mine, from: mine ? 'You' : sender?.name ?? 'Member', body: m.body, time: messageTime(at, sender?.zone ?? null, receiverZone ?? null) };
-		})
+			return {
+				id: m.id, mine, from: mine ? 'You' : sender?.name ?? 'Member', body: m.body, time: messageTime(at, sender?.zone ?? null, receiverZone ?? null),
+				post: m.post_id ? cards.get(m.post_id) ?? { gone: true } : null
+			};
+		}),
+		tags
 	};
 }
 
@@ -434,7 +442,7 @@ export async function chatList(db, meId) {
 			: groupTitle(r.name, current.map((m) => who.get(key(m.member_type, m.member_id))?.name));
 		const l = r.last;
 		const preview = !l ? '' : l.kind === 'note' ? noteText(l.event, meId, who)
-			: (l.sender_type === 'person' && l.sender_id === meId ? 'You: ' : '') + l.body;
+			: (l.sender_type === 'person' && l.sender_id === meId ? 'You: ' : '') + (l.body ?? '↗ Shared a post');
 		return {
 			id: r.id, kind: r.kind, title, favorite: r.favorite, chatgroupId: r.chatgroup_id, left: !!r.left_at, preview, length: r.length,
 			tag: r.kind === 'group' ? (r.left_at ? 'YOU LEFT THIS GROUP' : `GROUP · ${current.length + 1} PEOPLE`)
@@ -453,4 +461,82 @@ export async function chatList(db, meId) {
 		all: chats.filter((c) => !c.chatgroupId),
 		everything: chats
 	};
+}
+
+// ── Sharing posts (file 04) ──
+
+const POST_KIND = { post: 'post', offer: 'offer', need: 'need', testimony: 'testimony', event: 'event', project: 'project' };
+/** A shared post as a chat shows it: who posted it, what kind, and the start of what it says */
+async function postCards(q, ids) {
+	const out = new Map();
+	if (!ids.length) return out;
+	const { rows } = await q.query(
+		`select p.id, p.type, p.content, coalesce(a.display_name, o.name) as author_name
+		 from posts p
+		 left join accounts a on p.author_type = 'person' and a.id = p.author_id and a.deleted_at is null
+		 left join organizations o on p.author_type <> 'person' and o.id = p.author_id and o.deleted_at is null
+		 where p.id = any($1::uuid[]) and p.deleted_at is null`, [[...new Set(ids)]]);
+	for (const r of rows) out.set(r.id, { id: r.id, kind: POST_KIND[r.type] ?? 'post', authorName: r.author_name ?? 'Member', snippet: r.content.slice(0, 280), href: `/p/${r.id}` });
+	return out;
+}
+
+/**
+ * Who I can share a post with: people (and pages) I support or have a one-to-one chat with, my chatgroups
+ * with the people in them, and the group chats I'm in.
+ */
+export async function shareTargets(db, meId) {
+	const { rows: people } = await db.query(
+		`with mine as (
+		   select m2.member_type as type, m2.member_id as id, c.last_message_at as last_at from chats c
+		   join chat_members m1 on m1.chat_id = c.id and m1.member_type = 'person' and m1.member_id = $1
+		   join chat_members m2 on m2.chat_id = c.id and not (m2.member_type = 'person' and m2.member_id = $1)
+		   where c.kind = 'direct'
+		   union all
+		   select s.target_type, s.target_id, null from supports s where s.supporter_id = $1
+		 )
+		 select type, id, max(last_at) as last_at, bool_or(last_at is not null) as connected,
+		        exists (select 1 from supports s where s.supporter_id = $1 and s.target_type = mine.type and s.target_id = mine.id) as supporting
+		 from mine
+		 where not exists (select 1 from blocks b where b.blocker_id = $1 and b.blocked_type = mine.type and b.blocked_id = mine.id)
+		 group by type, id`, [meId]);
+	const who = await parties(db, people.map((p) => ({ type: p.type, id: p.id })));
+	const list = people.map((p) => ({ ...who.get(key(p.type, p.id)), connected: p.connected, supporting: p.supporting, lastAt: p.last_at ? new Date(p.last_at).getTime() : 0 }))
+		.filter((p) => p.name)
+		.sort((a, b) => (b.supporting + b.connected) - (a.supporting + a.connected) || b.lastAt - a.lastAt || a.name.localeCompare(b.name))
+		.map(({ zone, ...p }) => p);
+	const { everything, chatgroups } = await chatList(db, meId);
+	return {
+		people: list,
+		chatgroups: chatgroups.map((g) => ({ id: g.id, name: g.name, size: g.chats.filter((c) => c.kind !== 'notice' && !c.left).length })).filter((g) => g.size > 0),
+		groupChats: everything.filter((c) => c.kind === 'group' && !c.left).map((c) => ({ id: c.id, name: c.title, size: Number(c.tag?.match(/\d+/)?.[0] ?? 0) }))
+	};
+}
+
+/**
+ * Share a post into Connect: to people (each in my one-to-one chat with them), to group chats (once, in
+ * the group), and to chatgroups (to each of their chats). Each chat gets it once, with the note.
+ * Returns how many chats it went to.
+ */
+export async function sharePost(db, { meId, postId, note = '', people = [], chatIds = [], chatgroupIds = [] }) {
+	if (!UUID.test(String(postId))) throw new ChatError('post', 'That post is gone.');
+	const cards = await postCards(db, [postId]);
+	if (!cards.size) throw new ChatError('post', 'That post is gone.');
+	const text = String(note ?? '').trim() ? cleanBody(note) : '';
+	const chats = new Set();
+	for (const p of people) chats.add(await openDirect(db, { meId, type: p.type, id: p.id }));
+	for (const id of chatIds) {
+		const me = await myRow(db, id, meId);
+		if (me.kind !== 'group' || me.left_at) throw new ChatError('chat', 'You can’t send in that chat.');
+		chats.add(id);
+	}
+	for (const g of chatgroupIds) {
+		await myChatgroup(db, g, meId);
+		const { rows } = await db.query(
+			`select m.chat_id from chat_members m join chats c on c.id = m.chat_id
+			 where m.member_type = 'person' and m.member_id = $1 and m.chatgroup_id = $2 and m.left_at is null and c.kind <> 'notice'`, [meId, g]);
+		for (const r of rows) chats.add(r.chat_id);
+	}
+	if (!chats.size) throw new ChatError('nobody', 'Choose who to send it to.');
+	for (const chatId of chats) await sendMessage(db, { chatId, senderId: meId, body: text, postId });
+	return chats.size;
 }

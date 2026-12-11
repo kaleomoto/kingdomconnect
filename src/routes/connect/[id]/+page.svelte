@@ -4,6 +4,7 @@
 	import { tick } from 'svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import Composer from '#lib/components/Composer.svelte';
+	import RichText from '#lib/components/RichText.svelte';
 	let { data, form } = $props();
 	const c = $derived(data.chat);
 	let info = $state(false);
@@ -71,7 +72,15 @@
 		{:else}
 			<li class="msg" class:mine={m.mine}>
 				{#if !m.mine && c.kind !== 'direct'}<span class="from">{m.from}</span>{/if}
-				<p>{m.body}</p>
+				{#if m.post}
+					{#if m.post.gone}<p class="card-gone muted">This post isn’t available any more.</p>
+					{:else}<a class="postcard" href={m.post.href} data-shared-post={m.post.id}>
+						<span class="pc-head"><strong>{m.post.authorName}</strong><span class="pc-kind">{m.post.kind}</span></span>
+						<span class="pc-text">{m.post.snippet}</span>
+						<span class="pc-go">View post →</span>
+					</a>{/if}
+				{/if}
+				{#if m.body}<p data-message-body><RichText text={m.body} tags={c.tags ?? {}} /></p>{/if}
 				<span class="time" data-message-time>{m.time}</span>
 			</li>
 		{/if}
@@ -112,6 +121,12 @@
 	.msg { max-width: 80%; align-self: flex-start; background: #fff; border: 1px solid var(--border); border-radius: 16px 16px 16px 4px; padding: 8px 12px; }
 	.msg.mine { align-self: flex-end; background: var(--teal-bg); border-color: #c7ebe8; border-radius: 16px 16px 4px 16px; }
 	.msg p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+	.postcard { display: flex; flex-direction: column; gap: 3px; text-decoration: none; color: var(--text); background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px; margin-bottom: 6px; font-size: 0.85rem; }
+	.pc-head { display: flex; justify-content: space-between; gap: 8px; }
+	.pc-kind { font-size: 0.65rem; font-weight: 800; text-transform: uppercase; color: var(--text-soft); }
+	.pc-text { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+	.pc-go { font-size: 0.72rem; font-weight: 900; color: var(--teal-dk); }
+	.card-gone { font-size: 0.8rem; margin: 0 0 4px; }
 	.from { font-size: 0.75rem; font-weight: 900; color: var(--teal-dk); }
 	.time { display: block; font-size: 0.68rem; color: var(--text-soft); margin-top: 3px; text-align: right; font-variant-numeric: tabular-nums; }
 	.compose { position: sticky; bottom: 0; background: var(--bg); padding: 8px 0; }

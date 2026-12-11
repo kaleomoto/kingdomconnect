@@ -32,12 +32,27 @@
 				{#each nav as n}
 					<a href={n.href} aria-current={page.url.pathname.startsWith(n.href) ? 'page' : undefined}>{n.label}</a>
 				{/each}
+				<a href="/activity" class="bell" aria-label={data.unread ? `Activity, ${data.unread} new` : 'Activity'} aria-current={page.url.pathname === '/activity' ? 'page' : undefined}>🔔{#if data.unread}<span class="badge" data-unread>{data.unread}</span>{/if}</a>
 				<a href={`/u/${data.user.handle}`} aria-current={page.url.pathname === `/u/${data.user.handle}` ? 'page' : undefined}>@{data.user.handle}</a>
 				<form method="POST" action="/signout"><button class="link">Sign out</button></form>
 			</nav>
 		{/if}
 	</div>
 </header>
+
+{#if data.user && data.acting?.voices.length}
+	<form class="acting" method="POST" action="/account/acting-as">
+		<input type="hidden" name="back" value={page.url.pathname + page.url.search} />
+		<label for="acting-as">Paying &amp; commenting as</label>
+		<select id="acting-as" name="as" value={data.acting.current ?? ''} onchange={(e) => e.currentTarget.form?.requestSubmit()}>
+			<option value="">{data.user.name} (me)</option>
+			{#each data.acting.voices as v (v.id)}
+				<option value={`${v.type}:${v.id}`}>{v.type === 'church' ? '⛪' : '🏪'} {v.name}</option>
+			{/each}
+		</select>
+		<noscript><button class="btn small">Switch</button></noscript>
+	</form>
+{/if}
 
 {#if data.grant}
 	<div class="grant" role="status">🎁 +{data.grant.amount} TRUgv — {data.grant.days === 1 ? 'your daily grant arrived' : `daily grants for ${data.grant.days} days`}</div>
@@ -57,5 +72,9 @@
 	nav a[aria-current='page'] { background: var(--teal-bg); color: var(--teal-dk); }
 	nav form { margin: 0; }
 	.link { background: none; border: none; color: var(--text-soft); font: 700 0.85rem var(--font); cursor: pointer; padding: 6px 8px; }
+	.bell { position: relative; }
+	.badge { position: absolute; top: 0; right: 0; min-width: 16px; height: 16px; border-radius: 99px; background: var(--red); color: #fff; font-size: 0.65rem; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; padding: 0 4px; }
+	.acting { max-width: 640px; margin: 8px auto 0; width: calc(100% - 32px); display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 0.8rem; color: var(--text-soft); }
+	.acting select { flex: 1; min-width: 0; font: 800 0.85rem var(--font); padding: 6px 10px; border-radius: 99px; border: 1px solid var(--border); background: #fff; }
 	.grant { max-width: 640px; margin: 10px auto 0; padding: 10px 14px; border-radius: 12px; background: var(--gold-bg); color: var(--gold); font-weight: 800; font-size: 0.9rem; width: calc(100% - 32px); }
 </style>
