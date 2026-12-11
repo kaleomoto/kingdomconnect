@@ -224,8 +224,8 @@ async function typeTag(world, text) {
 	await world._page.waitForTimeout(400); // the last keystroke's answer
 	return c;
 }
-When('I type {string} in a comment', async function (text) { await typeTag(this, text); });
-When('I type {string}', async function (text) { await typeTag(this, text); });
+// Only typing a tag (text starting with @): file 23's other typing steps are its own
+When(/^I type "(@[^"]*)"(?: in a comment)?$/, async function (text) { await typeTag(this, text); });
 const options = (world) => world.suggestions.getByRole('option');
 Then(/^I see suggestions that include (.+) "(@[\w.]+)"$/, async function (name, handle) {
 	await options(this).filter({ hasText: name }).filter({ hasText: handle }).waitFor();
