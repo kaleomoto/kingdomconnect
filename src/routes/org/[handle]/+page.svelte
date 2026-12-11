@@ -1,9 +1,10 @@
 <!-- A church's page (file 09), after the prototype's ChurchPage: header with join, claim and live, then
-     Feed, Offers, Needs, Members, Wallet and Admin tabs. Businesses get their full page with file 10. -->
+     Feed, Offers, Needs, Members, Wallet and Admin tabs. Businesses have their own page (file 10). -->
 <script>
 	import { enhance } from '$app/forms';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import PostCard from '#lib/components/PostCard.svelte';
+	import BusinessPage from './BusinessPage.svelte';
 	import { formatEntry } from '#lib/units.js';
 	let { data, form } = $props();
 
@@ -23,19 +24,8 @@
 
 <svelte:head><title>{data.org.name} · Kingdom Connect</title></svelte:head>
 
-{#if !c}
-	<section class="card head plain">
-		<Avatar name={data.org.name} size={56} kind={data.org.type} />
-		<div>
-			<h1>{data.org.name}</h1>
-			<p class="muted"><span class="kind">🏪 BUSINESS</span> <span class="mono">@{data.org.handle}.tru</span></p>
-		</div>
-	</section>
-	{#each data.posts as post (post.id)}
-		<PostCard {post} action="?/love" />
-	{:else}
-		<div class="card muted">No posts yet.</div>
-	{/each}
+{#if data.biz}
+	<BusinessPage {data} {form} />
 {:else}
 	<section class="hero" data-church={c.name}>
 		{#if c.live.live}
@@ -276,11 +266,9 @@
 {/if}
 
 <style>
-	.head.plain { display: flex; gap: 14px; align-items: center; }
 	h1 { margin: 0; font-size: 1.3rem; }
 	h2 { font-size: 0.95rem; margin: 0 0 8px; }
 	.kind { font-weight: 900; font-size: 0.7rem; color: #c4b5fd; }
-	.plain .kind { color: #b45309; }
 	.hero { background: linear-gradient(135deg, #1c1a2e, #2a2545); color: #fff; border-radius: 24px; padding: 20px; margin-bottom: 14px; }
 	.hero .top { display: flex; gap: 14px; align-items: center; }
 	.hero p { margin: 3px 0 0; font-size: 0.8rem; color: rgba(255, 255, 255, 0.7); }

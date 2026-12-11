@@ -326,6 +326,37 @@ signer, so private keys never sit in the app's settings.
   can petition for recovery. Admins approve or deny petitions at `/admin/churches` (the petitioner is
   told in Connect), or restore a church directly.
 
+## Business pages and storefronts
+
+- Any member can start a business page at `/business/new` (linked from Discover's Businesses list). It
+  takes a name, a username, a category, a website, an address, a place and a description. The creator
+  is its admin straight away, with no claim or verification. Its username follows the same rules as
+  everyone's and must be free.
+- A business's page (`/org/<handle>`) has Store, Feed, Orders, Team and Wallet tabs. Roles work as for
+  churches: admins manage the team and the wallet; moderators post and run the storefront; treasurers
+  see the wallet, withdraw and send, but can't manage the team. Others see "Business wallet balances
+  are visible to admins and treasurers only."
+- Store items take any mix of a dollar, TRUgv, TRUtyu and TRUcys price, plus an optional photo and
+  stock. With no stock number, an item never runs out. Admins and moderators edit and delete items.
+  A deleted item leaves the storefront, but past orders keep their record of it.
+- Paying with TRUcoin moves the money into the Storefront Escrow system wallet, not the business, and
+  takes the stock in the same database transaction. The money stays there until one of these happens:
+  - The buyer accepts delivery: it goes to the business.
+  - The buyer disputes the order: it stays in escrow until a Kingdom Connect admin releases it to the
+    seller or refunds the wallet that paid, at `/admin/disputes`.
+  - 7 days pass with neither: the daily `/api/cron/storefront` job releases it to the seller.
+- Each order is settled once. The ledger refuses a second settlement of the same order.
+- Refusals: an item can't be bought beyond its stock, in a currency it isn't priced in, or by the
+  business from its own wallet. A member can buy for another church or business they're an admin
+  or treasurer of.
+- Dollar orders are paid outside the app, and no money moves in the ledger:
+  1. The buyer places the order and is told whom to pay and how much.
+  2. The buyer marks it as paid.
+  3. An admin or treasurer confirms the payment arrived.
+  4. The buyer accepts delivery, and the order is complete.
+- The business's admins and treasurers get a Connect notice for new orders, payments and disputes.
+  Buyers get one when the business confirms a payment or a dispute is settled.
+
 ## Sign in with Google and Apple
 
 Members can join and sign in with Google or Apple, and connect either to an existing account on their
@@ -398,9 +429,13 @@ docs) or a fixed `BNB_USD_PRICE` on the testnet. Then issue the genesis TRUc fro
 2. Import the repo into Vercel. It uses `@sveltejs/adapter-vercel`. Set the variables from
    `.env.example` in Vercel's project settings, including a long random `CRON_SECRET`. The server
    reads its settings through `src/env.js`; a setting that isn't listed there doesn't reach the app.
-3. `vercel.json` schedules three daily jobs: daily grants, the nightly checks, and the chain job
-   (post the ledger's fingerprint, catch missed deposits, retry pending withdrawals). Vercel calls
-   them with `CRON_SECRET`. Daily is the most Vercel's free Hobby plan allows. Withdrawals go out
+3. `vercel.json` schedules four daily jobs:
+   - daily grants
+   - the nightly checks
+   - the chain job: post the ledger's fingerprint, catch missed deposits, retry pending withdrawals
+   - the storefront job: release escrow that has waited 7 days
+
+   Vercel calls them with `CRON_SECRET`. Daily is the most Vercel's free Hobby plan allows. Withdrawals go out
    right away and deposit notices trigger their own rescan, so daily is fine to start. Once TRUc
    goes live, run the chain job more often: change its schedule to `*/5 * * * *` on the Pro plan,
    or call `/api/cron/chain` from another scheduler.
@@ -423,10 +458,11 @@ business roles (admin, moderator, treasurer), with treasurers able to withdraw a
 filters, views, fulfilled needs) and loves; comments, replies, @tags, notifications and sharing
 posts; events, RSVPs, the calendar and projects with backing and dollar pledges; married couples (linked
 profiles, couple Connect and posts from the marriage); church pages (joining, tabs, claims,
-roles, the church wallet and donations, live streams and services, deleting and recovery); Connect messages, group chats, chatgroups, notices and reply rate; the wallet with sending, history, daily grants, TRUc withdrawals and deposits; the
+roles, the church wallet and donations, live streams and services, deleting and recovery); business pages and storefronts (items in dollars and TRUcoin, escrow,
+disputes, dollar orders); Connect messages, group chats, chatgroups, notices and reply rate; the wallet with sending, history, daily grants, TRUc withdrawals and deposits; the
 ledger, its nightly checks and its fingerprints on chain; the scheduled jobs.
 
-Next, roughly in spec order: businesses' pages (10), groups (28), the word filter's blocking rules (23), the Jubilee Supply's
+Next, roughly in spec order: groups (28), the word filter's blocking rules (23), the Jubilee Supply's
 account connection and exchange (15), buying credits (14), and the admin panel (25), which will give the TRUc price a screen.
 
 Open decisions from the spec: whether TRUt becomes an open token; the review limit for large

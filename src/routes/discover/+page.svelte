@@ -6,6 +6,7 @@
 	<a class="tile cal" href="/calendar"><span class="icon" aria-hidden="true">📅</span><strong>Calendar</strong><span class="muted">Upcoming events, by day</span></a>
 	<a class="tile" href="/feed?filter=project"><span class="icon" aria-hidden="true">🚀</span><strong>Projects</strong><span class="muted">Back what the community is building</span></a>
 	<a class="tile" href="/match"><span class="icon" aria-hidden="true">🤝</span><strong>Match</strong><span class="muted">Offers and needs that fit you</span></a>
+	<a class="tile" href="/business"><span class="icon" aria-hidden="true">🏪</span><strong>Businesses</strong><span class="muted">Shop from the community, or start a page</span></a>
 	<a class="tile" href="/connect"><span class="icon" aria-hidden="true">💬</span><strong>Connect</strong><span class="muted">Chats and group chats</span></a>
 </div>
 

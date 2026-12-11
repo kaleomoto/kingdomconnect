@@ -1,6 +1,6 @@
 // A church's or business's page. Churches (Gherkin file 09) have tabs for their feed, offers, needs,
-// members, wallet and admin, plus joining, claims, going live, donations and recovery. Businesses get
-// their full page with file 10.
+// members, wallet and admin, plus joining, claims, going live, donations and recovery. Businesses
+// (file 10) have a feed, a storefront, orders, their team and their wallet.
 import { error, fail, redirect } from '@sveltejs/kit';
 import { resolveHandle } from '#lib/server/accounts.js';
 import { createPost, listFeed, PostError } from '#lib/server/posts.js';
@@ -14,6 +14,10 @@ import {
 	petitionRecovery, removeService, restoreChurch, saveChurchItems, testimoniesFor
 } from '#lib/server/churches.js';
 import { parseEntry } from '#lib/units.js';
+import {
+	StoreError, acceptDelivery, addItem, businessOrders, businessPage, buyItem, confirmPayment, deleteItem, disputeOrder, markPaid,
+	myOrders, parsePrices, storeItems, updateItem
+} from '#lib/server/storefronts.js';
 
 async function deletedChurch(db, handle) {
 	const r = (await db.query(
@@ -23,6 +27,7 @@ async function deletedChurch(db, handle) {
 }
 
 const TABS = ['feed', 'offers', 'needs', 'members', 'wallet', 'admin'];
+const BIZ_TABS = ['store', 'feed', 'orders', 'team', 'wallet'];
 
 async function whoIs(locals, handle) {
 	// A deleted church's handle still opens its page for its admins (to petition) and Kingdom Connect admins
@@ -38,8 +43,17 @@ export async function load(event) {
 	const { params, locals, url } = event;
 	const who = await whoIs(locals, params.handle);
 	if (who.ownerType === 'business') {
-		const posts = await listFeed(locals.db, { viewerId: locals.user.id, authorId: who.ownerId, limit: 50 });
-		return { org: { type: who.ownerType, name: who.name, handle: who.handle }, posts, church: null };
+		const biz = await businessPage(locals.db, { orgId: who.ownerId, viewerId: locals.user.id });
+		if (!biz) error(404, 'No one has that .tru name');
+		const tab = BIZ_TABS.includes(url.searchParams.get('tab') ?? '') ? url.searchParams.get('tab') : 'store';
+		return {
+			org: { type: 'business', name: biz.name, handle: biz.handle }, church: null, biz, tab,
+			posts: tab === 'feed' ? await listFeed(locals.db, { viewerId: locals.user.id, authorId: who.ownerId, limit: 50 }) : [],
+			items: tab === 'store' ? await storeItems(locals.db, who.ownerId) : [],
+			mine: tab === 'orders' || tab === 'store' ? await myOrders(locals.db, { buyerId: locals.user.id, orgId: who.ownerId }) : [],
+			sales: tab === 'orders' && biz.canSpend ? await businessOrders(locals.db, { orgId: who.ownerId }) : [],
+			spend: await spendingAs(event)
+		};
 	}
 	const church = await churchPage(locals.db, { orgId: who.ownerId, viewerId: locals.user.id });
 	if (!church) error(404, 'No one has that .tru name');
@@ -63,10 +77,10 @@ const churchAction = (name, fn) => async (event) => {
 	const who = await whoIs(event.locals, event.params.handle);
 	const f = await event.request.formData();
 	try {
-		const r = await fn({ event, f, orgId: who.ownerId, db: event.locals.db, meId: event.locals.user.id });
+		const r = await fn({ event, f, orgId: who.ownerId, kind: who.ownerType, db: event.locals.db, meId: event.locals.user.id });
 		return { action: name, message: r?.message ?? null };
 	} catch (e) {
-		if (e instanceof ChurchError || e instanceof PostError || e instanceof AccountError) return fail(400, { action: name, error: e.message });
+		if (e instanceof ChurchError || e instanceof StoreError || e instanceof PostError || e instanceof AccountError) return fail(400, { action: name, error: e.message });
 		if (e instanceof LedgerError) return fail(400, { action: name, error: e.code === 'insufficient_funds' && !/^(Not enough|Insufficient)/.test(e.message) ? moneyMessage(e, TOKEN_OF[String(f.get('token'))] || 'TRUG') : e.message });
 		throw e;
 	}
@@ -86,9 +100,9 @@ export const actions = {
 	claim: churchAction('claim', ({ db, meId, orgId, f }) => claimChurch(db, { meId, orgId, website: String(f.get('website') || '') })),
 	golive: churchAction('golive', ({ db, meId, orgId, f }) => goLive(db, { actorId: meId, orgId, streamUrl: String(f.get('streamUrl') || '') })),
 	endlive: churchAction('endlive', ({ db, meId, orgId }) => endLive(db, { actorId: meId, orgId })),
-	post: churchAction('post', async ({ db, meId, orgId, f }) => {
-		await createPost(db, { actorId: meId, as: { type: 'church', id: orgId }, type: String(f.get('type') || 'post'), content: String(f.get('content') || '') });
-		return { message: '✅ Posted as the church!' };
+	post: churchAction('post', async ({ db, meId, orgId, kind, f }) => {
+		await createPost(db, { actorId: meId, as: { type: kind, id: orgId }, type: String(f.get('type') || 'post'), content: String(f.get('content') || '') });
+		return { message: `✅ Posted as the ${kind}!` };
 	}),
 	items: churchAction('items', ({ db, meId, orgId, f }) => {
 		const list = (k) => String(f.get(k) || '').split(/[\n,]/);
@@ -103,7 +117,7 @@ export const actions = {
 		await removeService(db, { actorId: meId, orgId, serviceId: String(f.get('serviceId') || '') });
 		return { message: 'Service removed' };
 	}),
-	role: churchAction('role', async ({ db, meId, orgId, f }) => {
+	role: churchAction('role', async ({ db, meId, orgId, kind, f }) => {
 		const who = await resolveHandle(db, String(f.get('handle') || '').trim().replace(/^@/, '').replace(/\.tru$/, ''));
 		if (!who || who.ownerType !== 'person') throw new ChurchError('who', 'No member has that .tru name');
 		const role = String(f.get('role') || '');
@@ -111,7 +125,7 @@ export const actions = {
 		const remove = f.get('remove') === 'true';
 		if (remove && role === 'admin') {
 			const n = (await db.query(`select count(*)::int as n from org_roles where org_id = $1 and role = 'admin'`, [orgId])).rows[0].n;
-			if (n <= 1) throw new ChurchError('last_admin', 'A church must have at least one admin');
+			if (n <= 1) throw new ChurchError('last_admin', `A ${kind} must have at least one admin`);
 		}
 		await setOrgRole(db, { byId: meId, orgId, accountId: who.ownerId, role, remove });
 		return { message: remove ? `${who.name} is no longer a ${role}` : `${who.name} is now a ${role}` };
@@ -127,18 +141,43 @@ export const actions = {
 		await withdrawFromOrg(db, { actorId: meId, orgId, token, amount });
 		return { message: 'Withdrawal complete!' };
 	}),
-	sendfunds: churchAction('sendfunds', async ({ db, meId, orgId, f }) => {
+	sendfunds: churchAction('sendfunds', async ({ db, meId, orgId, kind, f }) => {
 		const { token, amount } = amountOf(f);
 		const to = String(f.get('to') || '').trim().replace(/^@/, '').replace(/\.tru$/, '');
 		try {
-			await send(db, { actorId: meId, from: { type: 'church', id: orgId }, toHandle: to, token, amount });
+			await send(db, { actorId: meId, from: { type: kind, id: orgId }, toHandle: to, token, amount });
 		} catch (e) {
-			if (e instanceof LedgerError && e.code === 'insufficient_funds') throw new ChurchError('funds', CHURCH_TEXT.insufficient);
+			if (e instanceof LedgerError && e.code === 'insufficient_funds') throw new ChurchError('funds', kind === 'church' ? CHURCH_TEXT.insufficient : 'Insufficient business funds');
 			throw e;
 		}
 		return { message: `Sent ${String(f.get('amount'))} ${String(f.get('token'))} to @${to}.tru` };
 	}),
 	petition: churchAction('petition', ({ db, meId, orgId, f }) => petitionRecovery(db, { meId, orgId, message: String(f.get('message') || '') })),
 	staffdelete: churchAction('staffdelete', ({ db, meId, orgId, f }) => deleteChurch(db, { adminId: meId, orgId, reason: String(f.get('reason') || ''), fundsToId: String(f.get('fundsTo') || '') })),
-	staffrestore: churchAction('staffrestore', ({ db, meId, orgId }) => restoreChurch(db, { adminId: meId, orgId }))
+	staffrestore: churchAction('staffrestore', ({ db, meId, orgId }) => restoreChurch(db, { adminId: meId, orgId })),
+
+	// ── Storefronts (file 10) ──
+	additem: churchAction('additem', async ({ db, meId, orgId, f }) => addItem(db, { actorId: meId, orgId, ...itemFields(f), photo: await photoOf(f) })),
+	edititem: churchAction('edititem', async ({ db, meId, f }) => updateItem(db, { actorId: meId, itemId: String(f.get('itemId') || ''), ...itemFields(f), photo: await photoOf(f) })),
+	deleteitem: churchAction('deleteitem', ({ db, meId, f }) => deleteItem(db, { actorId: meId, itemId: String(f.get('itemId') || '') })),
+	buy: churchAction('buy', async ({ event, db, meId, f }) => {
+		const from = await spendingAs(event);
+		return buyItem(db, { actorId: meId, from: { type: from.type, id: from.id }, itemId: String(f.get('itemId') || ''), qty: Number(f.get('qty') || 1), currency: TOKEN_OF[String(f.get('currency'))] || String(f.get('currency') || '') });
+	}),
+	accept: churchAction('accept', ({ db, meId, f }) => acceptDelivery(db, { actorId: meId, orderId: String(f.get('orderId') || '') })),
+	dispute: churchAction('dispute', ({ db, meId, f }) => disputeOrder(db, { actorId: meId, orderId: String(f.get('orderId') || ''), reason: String(f.get('reason') || '') })),
+	markpaid: churchAction('markpaid', ({ db, meId, f }) => markPaid(db, { actorId: meId, orderId: String(f.get('orderId') || '') })),
+	confirmpaid: churchAction('confirmpaid', ({ db, meId, f }) => confirmPayment(db, { actorId: meId, orderId: String(f.get('orderId') || '') }))
 };
+
+/** The item form's fields: name, description, prices in each currency, and stock (empty for unlimited) */
+function itemFields(f) {
+	return {
+		name: String(f.get('name') || ''), description: String(f.get('description') || ''), stock: String(f.get('stock') ?? ''),
+		prices: parsePrices({ usd: f.get('usd'), trug: f.get('trug'), trut: f.get('trut'), truc: f.get('truc') })
+	};
+}
+async function photoOf(f) {
+	const file = f.get('photo');
+	return file && typeof file === 'object' && file.size > 0 ? new Uint8Array(await file.arrayBuffer()) : null;
+}
