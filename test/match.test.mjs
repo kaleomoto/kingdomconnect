@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { openDatabase, readMigrations } from '../src/lib/server/db.js';
 import { prepareDatabase } from '../src/lib/server/app.js';
 import { signUp, createOrganization } from '../src/lib/server/accounts.js';
+import { setChurches } from '../src/lib/server/profiles.js';
 import { addCustomItem, catalog, categoryIndex, isBlockedItem, matchPage, pairScore, setGroupAllowed, setItems, setLocation, setOrgLocation, MatchError } from '../src/lib/server/match.js';
 
 let db, me, n = 0;
@@ -95,4 +96,25 @@ test('a custom item goes under its category for everyone, and must be clean and 
 	assert.ok((await catalog(db)).find((c) => c.id === 'music').items.includes('ukulele lessons'));
 	await assert.rejects(setItems(db, { actorId: me, kind: 'need', items: ['made up thing'] }), (e) => e instanceof MatchError && e.code === 'unknown');
 	await assert.rejects(addCustomItem(db, { actorId: me, kind: 'offer', item: 'bullshit help', category: 'music' }), (e) => e.code === 'filtered');
+});
+
+test('church groups: one per church on my profile, people only, each with its own switch', async () => {
+	const pastor = await person('Pastor', HONOLULU);
+	const church = await createOrganization(db, { kind: 'church', name: 'Hope Chapel', handle: `hope${n}`, creatorId: pastor });
+	await setOrgLocation(db, church, HONOLULU);
+	await setItems(db, { actorId: pastor, owner: { type: 'church', id: church }, kind: 'need', items: ['home repair'] });
+	const fellow = await person('Fellow', null), outsider = await person('Outsider', HONOLULU, ['tax prep']);
+	await setChurches(db, me, [church]);
+	await setChurches(db, fellow, [church]);
+	const key = `church:${church}`;
+	let g = await group(key);
+	assert.equal(g.title, 'Hope Chapel');
+	assert.deepEqual(g.members.map((m) => m.id), [fellow], 'fellow members only: no pages, no one outside the church');
+	assert.ok(!g.members.some((m) => m.id === outsider));
+	// Turning it off hides the group from me and me from theirs
+	await setGroupAllowed(db, me, key, false);
+	assert.deepEqual((await group(key)).members, []);
+	assert.ok(!(await matchPage(db, fellow)).groups.find((x) => x.key === key).members.some((m) => m.id === me));
+	await setGroupAllowed(db, me, key, true);
+	await assert.rejects(setGroupAllowed(db, outsider, key, false), (e) => e instanceof MatchError);
 });

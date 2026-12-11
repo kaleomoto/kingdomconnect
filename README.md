@@ -162,6 +162,18 @@ signer, so private keys never sit in the app's settings.
   Apple) comes straight back to the post. Members see the post and can love it there.
   `src/lib/share-links.js` reads and makes these links.
 
+## MatchConnect
+
+- Members (and churches and businesses) pick offers and needs from the prototype's categories; a match
+  score counts how their offers meet your needs and yours meet theirs.
+- Matches come in groups, best first: one group per church on your profile (its other members, people
+  only), then your city (same city, state and country), state or region, country, and App Wide (the top
+  20 with any match). Each group has its own "Allow connections" switch; turning one off hides the group
+  from you and you from it. Pages you help run show at the top, tagged YOURS, and blocked accounts never
+  show.
+- Not built yet: the 💍 CONNECT button for married couples who share their Connect, which needs
+  marriages (file 08).
+
 ## Connect: messages and group chats
 
 - **Starting a chat**: "Connect" on a profile, "CONNECT" on a match card, a search in Connect, or
@@ -358,7 +370,7 @@ docs) or a fixed `BNB_USD_PRICE` on the testnet. Then issue the genesis TRUc fro
 Built: accounts, sessions and .tru names shared by people, churches and businesses; signing in with
 a password, Google or Apple; optional profile setup after joining, with church pages made on the
 spot; profiles (photo, bio, job, website, churches, place, time zone), Supporters and Supporting
-from loves, with up to 100 numbered pins on each list; MatchConnect (offers and needs, match scores,
+from loves, with up to 100 numbered pins on each list; MatchConnect (offers and needs, match scores, church,
 city, state, country and app-wide groups); church and
 business roles (admin, moderator, treasurer), with treasurers able to withdraw and send; the home feed (five kinds of post, photos, boosts, tabs, Top and Latest,
 filters, views, fulfilled needs) and loves; comments, replies, @tags, notifications and sharing

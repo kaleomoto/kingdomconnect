@@ -124,7 +124,18 @@ async function settingsFor(db, accountId) {
 	const r = (await db.query(`select city, region, country, app_wide from match_settings where account_id = $1`, [accountId])).rows[0];
 	return r || { city: true, region: true, country: true, app_wide: true };
 }
+const CHURCH_KEY = /^church:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+/** Turn a group on or off: city, region, country, app_wide, or church:<id> for one of my churches */
 export async function setGroupAllowed(db, accountId, key, on) {
+	const church = CHURCH_KEY.exec(String(key));
+	if (church) {
+		const member = (await db.query(`select 1 from church_members where account_id = $1 and org_id = $2`, [accountId, church[1]])).rows.length > 0;
+		if (!member) throw new MatchError('bad_group', 'You can only change groups for churches on your profile');
+		await db.query(
+			`insert into match_church_settings (account_id, org_id, allowed) values ($1, $2, $3)
+			 on conflict (account_id, org_id) do update set allowed = excluded.allowed, updated_at = now()`, [accountId, church[1], !!on]);
+		return settingsFor(db, accountId);
+	}
 	if (!GROUP_KEYS.includes(key)) throw new MatchError('bad_group', 'Unknown group');
 	await db.query(
 		`insert into match_settings (account_id, ${key}) values ($1, $2) on conflict (account_id) do update set ${key} = excluded.${key}, updated_at = now()`,
@@ -191,6 +202,23 @@ export async function matchPage(db, viewerId) {
 	const strip = ({ allow, ...c }) => c;
 
 	const groups = [];
+	// One group per church on my profile: its other members who also allow it, people only
+	const churchRows = (await db.query(
+		`select m.org_id, o.name, coalesce(s.allowed, true) as on from church_members m join organizations o on o.id = m.org_id and o.deleted_at is null
+		 left join match_church_settings s on s.account_id = m.account_id and s.org_id = m.org_id
+		 where m.account_id = $1 order by m.position`, [viewerId])).rows;
+	if (churchRows.length) {
+		const fellows = (await db.query(
+			`select m.org_id, m.account_id from church_members m left join match_church_settings s on s.account_id = m.account_id and s.org_id = m.org_id
+			 where m.org_id = any($1::uuid[]) and m.account_id <> $2 and coalesce(s.allowed, true)`, [churchRows.map((c) => c.org_id), viewerId])).rows;
+		for (const c of churchRows) {
+			const ids = new Set(fellows.filter((f) => f.org_id === c.org_id).map((f) => f.account_id));
+			groups.push({
+				key: `church:${c.org_id}`, kind: 'church', title: c.name, subtitle: 'Allow connections within your church', on: c.on,
+				members: peopleCards.filter((p) => ids.has(p.id) && !blocked.has(`person:${p.id}`))
+			});
+		}
+	}
 	if (me.city && me.region && me.country) groups.push({
 		key: 'city', title: `City: ${me.city}`, subtitle: 'Allow connections within your city', on: settings.city,
 		members: pool.filter((c) => allows(c, 'city') && same(c.city, me.city) && same(c.region, me.region) && same(c.country, me.country))

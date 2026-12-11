@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { catalog, categoryIndex, matchPage, pairScore, setItems, setLocation, setOrgLocation, setGroupAllowed, addCustomItem } from '../../src/lib/server/match.js';
 import { APP_URL } from '../support/world.mjs';
 import { block } from '../../src/lib/server/safety.js';
+import { setChurches } from '../../src/lib/server/profiles.js';
 
 const place = (text) => { const [city, region, country] = text.split(',').map((s) => s.trim()); return { city, region, country }; };
 const quoted = (text) => [...text.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
@@ -165,9 +166,9 @@ const SETTING = {
 	'Allow connections across Kingdom Connect': ['app_wide', 'App Wide']
 };
 When(/^I turn (on|off) "([^"]+)"$/, async function (onOff, setting) {
-	if (setting === 'Allow connections within your church') return 'pending'; // joining a church comes with church pages (file 09)
-	const [key] = SETTING[setting];
 	await this.db();
+	if (setting === 'Allow connections within your church') return turnChurch(this, onOff);
+	const [key] = SETTING[setting];
 	if (onOff === 'on') await setGroupAllowed(this._db, me(this), key, false); // start from off, then turn it on on the page
 	const page = await matchPageInBrowser(this);
 	this.acted = true;
@@ -177,7 +178,65 @@ When(/^I turn (on|off) "([^"]+)"$/, async function (onOff, setting) {
 	await sw.click();
 	await page.locator(`[data-group="${key}"]`).getByRole('switch', { checked: onOff === 'on' }).waitFor();
 });
-Then(/^I see a "([^"]+)" group of matches$/, async function (group) {
+// ── Church groups: one per church on my profile, people only ──
+/** I list two churches on my profile; Marcus is in the first, Priya in the second */
+async function joinChurches(world) {
+	if (world.myChurches) return world.myChurches;
+	const grace = await world.org('Grace Community Church'), kaimuki = await world.org('Kaimuki Fellowship');
+	await setChurches(world._db, me(world), [grace.id, kaimuki.id]);
+	const marcus = await person(world, 'Marcus', 'Honolulu, HI, US', { offers: ['tax prep'] });
+	const priya = await person(world, 'Priya', 'Honolulu, HI, US', { offers: ['tutoring'] });
+	await setChurches(world._db, marcus.id, [grace.id]);
+	await setChurches(world._db, priya.id, [kaimuki.id]);
+	world.myChurches = [grace, kaimuki];
+	return world.myChurches;
+}
+async function turnChurch(world, onOff) {
+	const churches = await joinChurches(world);
+	if (onOff === 'on') for (const c of churches) await setGroupAllowed(world._db, me(world), `church:${c.id}`, false);
+	const page = await matchPageInBrowser(world);
+	world.acted = true;
+	await page.reload();
+	await page.waitForSelector('html[data-ready]');
+	for (const c of churches) {
+		const g = page.locator(`[data-group="church:${c.id}"]`);
+		await g.getByRole('switch').click();
+		await g.getByRole('switch', { checked: onOff === 'on' }).waitFor();
+	}
+}
+Then('I see a "one group per church" group of matches', async function () {
+	const want = { 'Grace Community Church': 'Marcus T.', 'Kaimuki Fellowship': 'Priya S.' };
+	for (const c of this.myChurches) {
+		const section = this._page.getByRole('region', { name: c.name, exact: true });
+		await section.locator('[data-match]').first().waitFor();
+		assert.deepEqual(await section.locator('[data-match]').evaluateAll((els) => els.map((e) => e.dataset.match)), [want[c.name]]);
+	}
+});
+When("I open my church's group", async function () {
+	await this.db();
+	const [grace] = await joinChurches(this);
+	// The church and a business list needs too, so they're in my location groups but not the church's
+	await setOrgLocation(this._db, grace.id, place('Honolulu, HI, US'));
+	await setItems(this._db, { actorId: grace.adminId, owner: { type: 'church', id: grace.id }, kind: 'need', items: ['home repair'] });
+	const shop = await this.org('Island Repair');
+	await setOrgLocation(this._db, shop.id, place('Honolulu, HI, US'));
+	await setItems(this._db, { actorId: shop.adminId, owner: { type: 'business', id: shop.id }, kind: 'offer', items: ['home repair'] });
+	const page = await matchPageInBrowser(this);
+	await page.reload();
+	await page.waitForSelector('html[data-ready]');
+	this.churchGroup = page.locator(`[data-group="church:${grace.id}"]`);
+	await this.churchGroup.locator('[data-match]').first().waitFor();
+});
+Then('only people are listed there, no churches or businesses', async function () {
+	const kinds = await this.churchGroup.locator('[data-match]').evaluateAll((els) => els.map((e) => e.dataset.kind));
+	assert.ok(kinds.length > 0);
+	assert.deepEqual([...new Set(kinds)], ['person']);
+	const city = this._page.locator('[data-group="city"] [data-match]');
+	const cityKinds = await city.evaluateAll((els) => els.map((e) => e.dataset.kind));
+	assert.ok(cityKinds.includes('church') && cityKinds.includes('business'), `the city group has pages: ${cityKinds}`);
+});
+
+Then(/^I see a "((?!one group per church)[^"]+)" group of matches$/, async function (group) {
 	const title = { 'my state': 'Region: Hawaii', 'my country': 'Country: United States' }[group] || group;
 	const section = this._page.getByRole('region', { name: title });
 	await section.waitFor();
@@ -280,7 +339,5 @@ Then(/^my Connect chat with (\w+) opens$/, async function (who) {
 	const p = await this.person(who);
 	assert.equal((await this._page.locator('.name').first().innerText()).trim(), p.name);
 });
-When("I open my church's group", function () { return 'pending'; }); // joining a church comes with church pages (file 09)
-Then('only people are listed there, no churches or businesses', function () { return 'pending'; });
 Given(/^Marcus and Rachel are married and turned on couple Connect$/, function () { return 'pending'; }); // file 08
 Then(/^Marcus's match card offers "([^"]+)"$/, function (_text) { return 'pending'; });

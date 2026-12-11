@@ -73,7 +73,7 @@
 				<input type="hidden" name="group" value={g.key} />
 				<input type="hidden" name="on" value={g.on ? 'false' : 'true'} />
 				<span class="allow">Allow connections</span>
-				<button class="switch" role="switch" aria-checked={g.on} aria-label={`${g.subtitle}`}><span></span></button>
+				<button class="switch" role="switch" aria-checked={g.on} aria-label={g.kind === 'church' ? `${g.subtitle}: ${g.title}` : g.subtitle}><span></span></button>
 			</form>
 		</div>
 		{#if !g.on}
