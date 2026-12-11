@@ -297,6 +297,35 @@ signer, so private keys never sit in the app's settings.
   posted stays its author, so loves and TRUgv go to their wallet and lovers become their supporters.
   After unlinking, the post goes back to being only theirs.
 
+## Church pages
+
+- A church's page (`/org/<handle>`) has Feed, Offers, Needs, Members and Wallet tabs with counts, plus
+  an Admin tab for its admins and moderators. Under them are its Supporters and its Testimonials
+  (testimony posts that @tag the church).
+- "+ Join This Church" adds it to the end of the member's profile list (up to 10). "Leave" closes the
+  gap.
+- The Offers and Needs tabs gather the church's own lists and its members', with who lists each one.
+  Admins and moderators edit the church's own offers and needs together in one save, post as the
+  church, and set its weekly services.
+- Going live: admins and moderators add a stream link and tap "🔴 Go Live". Everyone then sees a LIVE
+  banner with a Watch link, and members and supporters get a notification. A stream counts for 4
+  hours or until it's ended. A weekly service also shows as live while it's on, in the church's own
+  time zone (from its place), whatever the viewer's zone.
+- Churches Kingdom Connect lists have no admin until someone taps "Claim This Church" and gives its
+  website. Each person can have one pending claim per church.
+  - A Kingdom Connect admin approves claims at `/admin/churches`. The claimer becomes the church's
+    admin and gets a notice in Connect.
+  - A denied claim shows "Claim Again".
+- Roles: admins manage the team and the wallet; moderators edit the page but not money or team;
+  treasurers see the wallet, withdraw to their own wallet and send to members, but can't manage the
+  team. The Wallet tab shows balances and history to admins and treasurers only. Anyone can donate
+  TRUgv, TRUtyu or TRUcys straight into the church's wallet (a "donation" on the ledger, with the
+  note as its memo). A church can't donate to itself.
+- A Kingdom Connect admin can delete a church page with a reason. Its balances go to one of its
+  admins, and it leaves search. Its admins get a notice in Connect pointing to the page, where they
+  can petition for recovery. Admins approve or deny petitions at `/admin/churches` (the petitioner is
+  told in Connect), or restore a church directly.
+
 ## Sign in with Google and Apple
 
 Members can join and sign in with Google or Apple, and connect either to an existing account on their
@@ -393,11 +422,11 @@ city, state, country and app-wide groups); church and
 business roles (admin, moderator, treasurer), with treasurers able to withdraw and send; the home feed (five kinds of post, photos, boosts, tabs, Top and Latest,
 filters, views, fulfilled needs) and loves; comments, replies, @tags, notifications and sharing
 posts; events, RSVPs, the calendar and projects with backing and dollar pledges; married couples (linked
-profiles, couple Connect and posts from the marriage); Connect messages, group chats, chatgroups, notices and reply rate; the wallet with sending, history, daily grants, TRUc withdrawals and deposits; the
+profiles, couple Connect and posts from the marriage); church pages (joining, tabs, claims,
+roles, the church wallet and donations, live streams and services, deleting and recovery); Connect messages, group chats, chatgroups, notices and reply rate; the wallet with sending, history, daily grants, TRUc withdrawals and deposits; the
 ledger, its nightly checks and its fingerprints on chain; the scheduled jobs.
 
-Next, roughly in spec order: churches' and
-businesses' pages (09, 10), groups (28), the word filter's blocking rules (23), the Jubilee Supply's
+Next, roughly in spec order: businesses' pages (10), groups (28), the word filter's blocking rules (23), the Jubilee Supply's
 account connection and exchange (15), buying credits (14), and the admin panel (25), which will give the TRUc price a screen.
 
 Open decisions from the spec: whether TRUt becomes an open token; the review limit for large

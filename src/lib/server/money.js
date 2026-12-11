@@ -48,10 +48,16 @@ export async function withdrawFromOrg(db, { actorId, orgId, token, amount, idemp
 	if (!org) throw new LedgerError('no_wallet', 'That page no longer exists');
 	const fromWallet = await ownerWalletId(db, org.kind, orgId, 'main', token);
 	if (!(await canSpendFrom(db, actorId, fromWallet))) throw new LedgerError('forbidden', orgOnly(org.kind));
-	return postTransaction(db, {
-		type: 'org_withdrawal', actorId, memo: `Withdrawal by ${await actorName(db, actorId)}`, idempotencyKey,
-		entries: [{ walletId: fromWallet, amount: -amount }, { walletId: await ownerWalletId(db, 'person', actorId, 'main', token), amount }]
-	});
+	try {
+		return await postTransaction(db, {
+			type: 'org_withdrawal', actorId, memo: `Withdrawal by ${await actorName(db, actorId)}`, idempotencyKey,
+			entries: [{ walletId: fromWallet, amount: -amount }, { walletId: await ownerWalletId(db, 'person', actorId, 'main', token), amount }]
+		});
+	} catch (e) {
+		// File 09: "Insufficient church funds"
+		if (e instanceof LedgerError && e.code === 'insufficient_funds') throw new LedgerError('insufficient_funds', `Insufficient ${org.kind} funds`);
+		throw e;
+	}
 }
 
 /** Pay a member every daily grant they're owed since their last one (server date), up to 30 days */

@@ -162,6 +162,11 @@ Then('nothing is sent', async function () {
 
 // ── Files 09 and 10: admins, treasurers, moderators and members ──
 Given(/^I am (?:an? )?(admin|treasurer|moderator|member) of "([^"]+)"$/, async function (role, name) {
+	// After a claim on a listed church is decided (file 09), this checks the role instead of giving it
+	if (this.claimOrg?.name === name && this.acted) {
+		const { rows } = await this._db.query(`select role from org_roles where org_id = $1 and account_id = $2`, [this.claimOrg.id, this.me.id]);
+		return assert.ok(rows.some((r) => r.role === role), `I am ${role} of ${name}`);
+	}
 	const o = await this.giveRole(name, this.me, role);
 	this.myOrg = o;
 	if ((await this.balance({ type: o.kind, id: o.id }, 'TRUG')) === 0n) await this.setBalance({ type: o.kind, id: o.id }, 'TRUG', 1000n);
