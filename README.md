@@ -357,6 +357,31 @@ signer, so private keys never sit in the app's settings.
 - The business's admins and treasurers get a Connect notice for new orders, payments and disputes.
   Buyers get one when the business confirms a payment or a dispute is settled.
 
+## Testimonials, prayer requests and the Today row
+
+- **Testimonials** go on profiles, church pages and business pages (the Testimonials tab or section).
+  - A member writes one and can mark it 👍 favorable or 👎 unfavorable, or leave it unmarked.
+  - Anyone can reply to a testimonial.
+  - Its writer can delete it any time; the page's owner can delete it once it's 6 months old.
+  - The word filter applies. Nobody can leave one on their own profile or on a page they run.
+  - The person it's about gets a notification.
+- **Pinning:** the owner pins testimonials to the top, as many as their plan allows: Kingdom Free 0,
+  Kingdom Pro 1, Kingdom Pro+ 3. A church's or business's admin pins with their own plan. Free members
+  see "Subscribe to Kingdom Pro to pin testimonials".
+- **Prayer requests** are 5 to 280 characters and can be shared without the member's name.
+  - They show for 24 hours, then leave the Today row.
+  - Members tap "🙏 I prayed for this". Only the author sees who prayed, and gets a notification.
+  - The author can remove their request.
+- **The Today row** at the top of Home holds, in order:
+  1. churches streaming live, with a red LIVE ring (mine and ones I support first)
+  2. my churches' services later today
+  3. my prayer requests
+  4. today's events (in my time zone)
+  5. other people's prayers (unprayed first, then from my churches and people I support)
+
+  Nothing from anyone I blocked shows. Tapping a bubble opens the Today viewer: tap the right or left
+  side, or press → and ←, to move through it.
+
 ## Sign in with Google and Apple
 
 Members can join and sign in with Google or Apple, and connect either to an existing account on their
@@ -459,7 +484,8 @@ filters, views, fulfilled needs) and loves; comments, replies, @tags, notificati
 posts; events, RSVPs, the calendar and projects with backing and dollar pledges; married couples (linked
 profiles, couple Connect and posts from the marriage); church pages (joining, tabs, claims,
 roles, the church wallet and donations, live streams and services, deleting and recovery); business pages and storefronts (items in dollars and TRUcoin, escrow,
-disputes, dollar orders); Connect messages, group chats, chatgroups, notices and reply rate; the wallet with sending, history, daily grants, TRUc withdrawals and deposits; the
+disputes, dollar orders); testimonials with pins by plan, prayer requests and the Today row;
+Connect messages, group chats, chatgroups, notices and reply rate; the wallet with sending, history, daily grants, TRUc withdrawals and deposits; the
 ledger, its nightly checks and its fingerprints on chain; the scheduled jobs.
 
 Next, roughly in spec order: groups (28), the word filter's blocking rules (23), the Jubilee Supply's

@@ -6,6 +6,7 @@
 	import { page } from '$app/state';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import PostCard from '#lib/components/PostCard.svelte';
+	import Testimonials from '#lib/components/Testimonials.svelte';
 	import { formatEntry } from '#lib/units.js';
 	let { data, form } = $props();
 
@@ -17,7 +18,8 @@
 		awaiting_delivery: '📦 Awaiting delivery', released: '✅ Released to seller', complete: '✅ Complete', disputed: '⚠ Disputed', refunded: '↩ Refunded'
 	};
 	const place = $derived([b.city, b.region].filter(Boolean).join(', '));
-	const tabs = $derived([['store', '🛍 Store'], ['feed', 'Feed'], ['orders', 'Orders'], ['team', `Team (${b.team.length})`], ['wallet', 'Wallet']]);
+	const tabs = $derived([['store', '🛍 Store'], ['feed', 'Feed'], ['orders', 'Orders'], ['testimonials', 'Testimonials'], ['team', `Team (${b.team.length})`], ['wallet', 'Wallet']]);
+	const act = (n) => (data.tab ? `?tab=${data.tab}&/${n}` : `?/${n}`);
 	const done = () => async ({ update }) => { await update({ reset: true }); };
 	const keep = () => async ({ update }) => { await update({ reset: false }); };
 	const price = (cur, v) => (cur === 'USD' ? `$${(Number(v) / 100).toFixed(2)}` : formatEntry(cur, v));
@@ -36,14 +38,14 @@
 		</div>
 		{#if !seller}
 			{#if o.status === 'escrowed' || o.status === 'awaiting_delivery'}
-				<form method="POST" action="?/accept" use:enhance={done}><input type="hidden" name="orderId" value={o.id} /><button class="btn small">Accept delivery</button></form>
+				<form method="POST" action={act('accept')} use:enhance={done}><input type="hidden" name="orderId" value={o.id} /><button class="btn small">Accept delivery</button></form>
 			{/if}
 			{#if o.status === 'awaiting_usd_payment'}
-				<form method="POST" action="?/markpaid" use:enhance={done}><input type="hidden" name="orderId" value={o.id} /><button class="btn small">Mark as paid</button></form>
+				<form method="POST" action={act('markpaid')} use:enhance={done}><input type="hidden" name="orderId" value={o.id} /><button class="btn small">Mark as paid</button></form>
 			{/if}
 			{#if o.status === 'escrowed'}
 				<details class="dispute"><summary>Dispute</summary>
-					<form method="POST" action="?/dispute" use:enhance={done}>
+					<form method="POST" action={act('dispute')} use:enhance={done}>
 						<input type="hidden" name="orderId" value={o.id} />
 						<textarea name="reason" maxlength="1000" placeholder="What went wrong?" aria-label="Dispute reason" required></textarea>
 						<button class="btn secondary small">File dispute</button>
@@ -51,7 +53,7 @@
 				</details>
 			{/if}
 		{:else if o.status === 'pending_seller_confirmation'}
-			<form method="POST" action="?/confirmpaid" use:enhance={done}><input type="hidden" name="orderId" value={o.id} /><button class="btn small">Confirm payment received</button></form>
+			<form method="POST" action={act('confirmpaid')} use:enhance={done}><input type="hidden" name="orderId" value={o.id} /><button class="btn small">Confirm payment received</button></form>
 		{/if}
 	</li>
 {/snippet}
@@ -88,8 +90,8 @@
 </section>
 
 {#if page.url.searchParams.get('created') && b.isAdmin}<p class="ok" role="status" data-created>✅ Business page created! You're its admin.</p>{/if}
-{#if form?.message}<p class="ok" role="status">{form.message}</p>{/if}
-{#if form?.error}<p class="error" role="alert">⚠ {form.error}</p>{/if}
+{#if form?.message && form?.action !== 'testimonial'}<p class="ok" role="status">{form.message}</p>{/if}
+{#if form?.error && form?.action !== 'testimonial'}<p class="error" role="alert">⚠ {form.error}</p>{/if}
 
 <nav class="tabs" role="tablist" aria-label="Business sections">
 	{#each tabs as [k, l] (k)}
@@ -101,7 +103,7 @@
 	{#if b.canEdit}
 		<details class="card add">
 			<summary>+ Add an item</summary>
-			<form method="POST" action="?/additem" enctype="multipart/form-data" class="itemform" use:enhance={done}>
+			<form method="POST" action={act('additem')} enctype="multipart/form-data" class="itemform" use:enhance={done}>
 				{@render itemForm(null)}
 				<button class="btn">Add to storefront</button>
 			</form>
@@ -119,7 +121,7 @@
 					<div class="prices">{#each curs as c (c)}<span class="price" data-price={c}>{price(c, it.prices[c])}</span>{/each}</div>
 					<small class="stock" data-stock={it.stock ?? 'unlimited'}>{it.stock == null ? '∞ Unlimited stock' : it.stock === 0 ? 'Sold out' : `${it.stock} in stock`}</small>
 					{#if it.stock !== 0}
-						<form method="POST" action="?/buy" class="buy" use:enhance={keep}>
+						<form method="POST" action={act('buy')} class="buy" use:enhance={keep}>
 							<input type="hidden" name="itemId" value={it.id} />
 							<input name="qty" type="number" min="1" max={it.stock ?? 1000} value="1" aria-label={`How many ${it.name}`} />
 							<select name="currency" aria-label={`Pay for ${it.name} with`}>{#each curs as c (c)}<option value={c}>{CUR_LABEL[c]}</option>{/each}</select>
@@ -128,12 +130,12 @@
 					{/if}
 					{#if b.canEdit}
 						<details class="edit"><summary>Edit</summary>
-							<form method="POST" action="?/edititem" enctype="multipart/form-data" class="itemform" use:enhance={keep}>
+							<form method="POST" action={act('edititem')} enctype="multipart/form-data" class="itemform" use:enhance={keep}>
 								<input type="hidden" name="itemId" value={it.id} />
 								{@render itemForm(it)}
 								<button class="btn small">Save changes</button>
 							</form>
-							<form method="POST" action="?/deleteitem" use:enhance={done}><input type="hidden" name="itemId" value={it.id} /><button class="link danger">Delete item</button></form>
+							<form method="POST" action={act('deleteitem')} use:enhance={done}><input type="hidden" name="itemId" value={it.id} /><button class="link danger">Delete item</button></form>
 						</details>
 					{/if}
 				</div>
@@ -149,7 +151,7 @@
 	{/if}
 {:else if data.tab === 'feed'}
 	{#if b.canEdit}
-		<form method="POST" action="?/post" class="card compose" use:enhance={done}>
+		<form method="POST" action={act('post')} class="card compose" use:enhance={done}>
 			<label for="biz-post">Post as {b.name}</label>
 			<select name="type" aria-label="Post type"><option value="post">Post</option><option value="offer">🤝 Offer</option><option value="need">🙏 Need</option></select>
 			<textarea id="biz-post" name="content" maxlength="5000" placeholder="Share news with the community" required></textarea>
@@ -157,7 +159,7 @@
 		</form>
 	{/if}
 	{#each data.posts as post (post.id)}
-		<PostCard {post} action="?/love" />
+		<PostCard {post} action={act('love')} />
 	{:else}
 		<div class="card muted">No posts yet.</div>
 	{/each}
@@ -172,13 +174,15 @@
 			{#each data.sales as o (o.id)}{@render orderRow(o, true)}{:else}<li class="muted">No sales yet.</li>{/each}
 		</ul>
 	{/if}
+{:else if data.tab === 'testimonials'}
+	<Testimonials t={data.testimonialList} name={b.name} {form} keep="tab=testimonials" />
 {:else if data.tab === 'team'}
 	<section class="card" data-team>
 		<ul class="people">
 			{#each b.team as t (t.id + t.role)}
 				<li data-team-member={t.name}><a href={`/u/${t.handle}`}><Avatar name={t.name} size={30} /><span>{t.name}</span></a><span class="role {t.role}">{t.role}</span>
 					{#if b.isAdmin}
-						<form method="POST" action="?/role" use:enhance={done}>
+						<form method="POST" action={act('role')} use:enhance={done}>
 							<input type="hidden" name="handle" value={t.handle} /><input type="hidden" name="role" value={t.role} /><input type="hidden" name="remove" value="true" />
 							<button class="link" aria-label={`Remove ${t.name} as ${t.role}`}>Remove</button>
 						</form>
@@ -187,7 +191,7 @@
 			{/each}
 		</ul>
 		{#if b.isAdmin}
-			<form method="POST" action="?/role" class="row wrap" use:enhance={done}>
+			<form method="POST" action={act('role')} class="row wrap" use:enhance={done}>
 				<input name="handle" placeholder="@username.tru" aria-label="Team member" required />
 				<select name="role" aria-label="Role"><option value="moderator">Moderator</option><option value="treasurer">Treasurer</option><option value="admin">Admin</option></select>
 				<button class="btn secondary">Add to team</button>
@@ -201,7 +205,7 @@
 		<div class="bals" data-business-balances>
 			{#each UNITS as [u, t] (t)}<div data-bal={t}><span>{u}</span><strong>{formatEntry(t, b.wallet.balances[t])}</strong></div>{/each}
 		</div>
-		<form method="POST" action="?/withdraw" class="card money" use:enhance={done}>
+		<form method="POST" action={act('withdraw')} class="card money" use:enhance={done}>
 			<h2>Withdraw to my wallet</h2>
 			<div class="row">
 				<input name="amount" inputmode="decimal" placeholder="Amount" aria-label="Withdrawal amount" required />
@@ -209,7 +213,7 @@
 			</div>
 			<button class="btn secondary">Withdraw</button>
 		</form>
-		<form method="POST" action="?/sendfunds" class="card money" use:enhance={done}>
+		<form method="POST" action={act('sendfunds')} class="card money" use:enhance={done}>
 			<h2>Send to a member</h2>
 			<input name="to" placeholder="@username.tru" aria-label="Send to" required />
 			<div class="row">

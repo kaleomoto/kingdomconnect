@@ -5,6 +5,7 @@
 	import Avatar from '#lib/components/Avatar.svelte';
 	import PostCard from '#lib/components/PostCard.svelte';
 	import BusinessPage from './BusinessPage.svelte';
+	import Testimonials from '#lib/components/Testimonials.svelte';
 	import { formatEntry } from '#lib/units.js';
 	let { data, form } = $props();
 
@@ -18,6 +19,7 @@
 		['feed', `Feed (${c.counts.feed})`], ['offers', `Offers (${c.counts.offers})`], ['needs', `Needs (${c.counts.needs})`],
 		['members', `Members (${c.counts.members})`], ['wallet', 'Wallet'], ...(c.canEdit ? [['admin', 'Admin']] : [])
 	] : []);
+	const act = (n) => (data.tab ? `?tab=${data.tab}&/${n}` : `?/${n}`);
 	const done = () => async ({ update }) => { claimOpen = false; deleting = false; await update({ reset: true }); };
 	const when = (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 </script>
@@ -45,9 +47,9 @@
 		{#if !c.deleted}
 			<div class="actions">
 				{#if c.isMember}
-					<form method="POST" action="?/leave" use:enhance={done}><button class="pill ghost">Leave</button></form>
+					<form method="POST" action={act('leave')} use:enhance={done}><button class="pill ghost">Leave</button></form>
 				{:else}
-					<form method="POST" action="?/join" use:enhance={done}><button class="pill join">+ Join This Church</button></form>
+					<form method="POST" action={act('join')} use:enhance={done}><button class="pill join">+ Join This Church</button></form>
 				{/if}
 				{#if !c.claimed && !c.isAdmin}
 					{#if c.claim?.status === 'pending'}
@@ -60,7 +62,7 @@
 				{#if c.isTreasurer}<span class="pill badge">Treasurer</span>{/if}
 			</div>
 			{#if claimOpen}
-				<form method="POST" action="?/claim" class="claim" use:enhance={done}>
+				<form method="POST" action={act('claim')} class="claim" use:enhance={done}>
 					<p>Do you lead {c.name}? Tell us its website. Kingdom Connect Admin will check it and make you its admin.</p>
 					{#if c.claim?.status === 'denied' && c.claim.reason}<p class="why">Your last claim was denied: {c.claim.reason}</p>{/if}
 					<input name="website" placeholder="e.g. gracecommunity.org" aria-label="Church website" required />
@@ -69,9 +71,9 @@
 			{/if}
 			{#if c.canEdit}
 				{#if c.live.manual}
-					<form method="POST" action="?/endlive" class="golive" use:enhance={done}><button class="pill ghost">⏹ End live</button></form>
+					<form method="POST" action={act('endlive')} class="golive" use:enhance={done}><button class="pill ghost">⏹ End live</button></form>
 				{:else}
-					<form method="POST" action="?/golive" class="golive" use:enhance={done}>
+					<form method="POST" action={act('golive')} class="golive" use:enhance={done}>
 						<input name="streamUrl" placeholder="Stream link (YouTube, Facebook…)" aria-label="Stream link" />
 						<button class="pill red">🔴 Go Live</button>
 					</form>
@@ -80,29 +82,29 @@
 		{/if}
 	</section>
 
-	{#if form?.message}<p class="ok" role="status">{form.message}</p>{/if}
-	{#if form?.error}<p class="error" role="alert">{form.error}</p>{/if}
+	{#if form?.message && form?.action !== 'testimonial'}<p class="ok" role="status">{form.message}</p>{/if}
+	{#if form?.error && form?.action !== 'testimonial'}<p class="error" role="alert">{form.error}</p>{/if}
 
 	{#if c.deleted}
 		<section class="card deleted" data-church-deleted>
 			<h2>This church page was deleted</h2>
 			<p>Kingdom Connect removed it{c.deletedReason ? `: ${c.deletedReason}` : ''}. It doesn’t show in search, and members can’t find it.</p>
 			{#if c.isAdmin}
-				<form method="POST" action="?/petition" use:enhance={done}>
+				<form method="POST" action={act('petition')} use:enhance={done}>
 					<label for="petition">Petition for recovery</label>
 					<textarea id="petition" name="message" maxlength="1000" placeholder="Tell Kingdom Connect why the page should come back"></textarea>
 					<button class="btn">Send petition</button>
 				</form>
 			{/if}
 			{#if c.isStaff}
-				<form method="POST" action="?/staffrestore" use:enhance={done}><button class="btn secondary">Restore this church</button></form>
+				<form method="POST" action={act('staffrestore')} use:enhance={done}><button class="btn secondary">Restore this church</button></form>
 			{/if}
 		</section>
 	{:else}
 		{#if c.isStaff}
 			<details class="card staff" bind:open={deleting}>
 				<summary>🛡 Kingdom Connect admin: delete this page</summary>
-				<form method="POST" action="?/staffdelete" use:enhance={done}>
+				<form method="POST" action={act('staffdelete')} use:enhance={done}>
 					<label>Reason<input name="reason" required maxlength="300" /></label>
 					<label>Send its funds to
 						<select name="fundsTo">
@@ -122,7 +124,7 @@
 
 		{#if data.tab === 'feed'}
 			{#if c.canEdit}
-				<form method="POST" action="?/post" class="card compose" use:enhance={done}>
+				<form method="POST" action={act('post')} class="card compose" use:enhance={done}>
 					<label for="church-post">Post as {c.name}</label>
 					<select name="type" aria-label="Post type">
 						<option value="post">Post</option><option value="offer">🤝 Offer</option><option value="need">🙏 Need</option><option value="testimony">✨ Testimony</option>
@@ -132,7 +134,7 @@
 				</form>
 			{/if}
 			{#each data.posts as post (post.id)}
-				<PostCard {post} action="?/love" />
+				<PostCard {post} action={act('love')} />
 			{:else}
 				<div class="card muted">No posts yet.</div>
 			{/each}
@@ -160,7 +162,7 @@
 				{/each}
 			</ul>
 		{:else if data.tab === 'wallet'}
-			<form method="POST" action="?/donate" class="card money" use:enhance={done}>
+			<form method="POST" action={act('donate')} class="card money" use:enhance={done}>
 				<h2>Donate to {c.name}</h2>
 				<p class="muted">From {data.spend.type === 'person' ? 'your wallet' : data.spend.name}. It goes straight into the church’s wallet.</p>
 				<div class="row">
@@ -175,7 +177,7 @@
 				<div class="bals" data-church-balances>
 					{#each UNITS as [u, t] (t)}<div data-bal={t}><span>{u}</span><strong>{formatEntry(t, c.wallet.balances[t])}</strong></div>{/each}
 				</div>
-				<form method="POST" action="?/withdraw" class="card money" use:enhance={done}>
+				<form method="POST" action={act('withdraw')} class="card money" use:enhance={done}>
 					<h2>Withdraw to my wallet</h2>
 					<div class="row">
 						<input name="amount" inputmode="decimal" placeholder="Amount" aria-label="Withdrawal amount" required />
@@ -183,7 +185,7 @@
 					</div>
 					<button class="btn secondary">Withdraw</button>
 				</form>
-				<form method="POST" action="?/sendfunds" class="card money" use:enhance={done}>
+				<form method="POST" action={act('sendfunds')} class="card money" use:enhance={done}>
 					<h2>Send to a member</h2>
 					<input name="to" placeholder="@username.tru" aria-label="Send to" required />
 					<div class="row">
@@ -203,7 +205,7 @@
 				<p class="card muted" data-wallet-locked>Church wallet balances are visible to admins and treasurers only.</p>
 			{/if}
 		{:else if data.tab === 'admin'}
-			<form method="POST" action="?/items" class="card" use:enhance={done}>
+			<form method="POST" action={act('items')} class="card" use:enhance={done}>
 				<h2>The church’s offers and needs</h2>
 				<label>Offers (one per line)<textarea name="offers" aria-label="Church offers">{c.own.offers.join('\n')}</textarea></label>
 				<label>Needs (one per line)<textarea name="needs" aria-label="Church needs">{c.own.needs.join('\n')}</textarea></label>
@@ -215,11 +217,11 @@
 				<ul class="services">
 					{#each c.services as s (s.id)}
 						<li><span>{s.name} · {s.label}</span>
-							<form method="POST" action="?/unservice" use:enhance={done}><input type="hidden" name="serviceId" value={s.id} /><button class="link">Remove</button></form>
+							<form method="POST" action={act('unservice')} use:enhance={done}><input type="hidden" name="serviceId" value={s.id} /><button class="link">Remove</button></form>
 						</li>
 					{/each}
 				</ul>
-				<form method="POST" action="?/service" class="row wrap" use:enhance={done}>
+				<form method="POST" action={act('service')} class="row wrap" use:enhance={done}>
 					<input name="name" placeholder="Sunday Worship" aria-label="Service name" />
 					<select name="day" aria-label="Day">{#each DAYS as d, i (d)}<option value={i}>{d}</option>{/each}</select>
 					<input name="start" type="time" aria-label="Starts" required /><input name="end" type="time" aria-label="Ends" required />
@@ -232,14 +234,14 @@
 					<ul class="people">
 						{#each c.team as t (t.id + t.role)}
 							<li><span>{t.name}</span><span class="role {t.role}">{t.role}</span>
-								<form method="POST" action="?/role" use:enhance={done}>
+								<form method="POST" action={act('role')} use:enhance={done}>
 									<input type="hidden" name="handle" value={t.handle} /><input type="hidden" name="role" value={t.role} /><input type="hidden" name="remove" value="true" />
 									<button class="link" aria-label={`Remove ${t.name} as ${t.role}`}>Remove</button>
 								</form>
 							</li>
 						{/each}
 					</ul>
-					<form method="POST" action="?/role" class="row wrap" use:enhance={done}>
+					<form method="POST" action={act('role')} class="row wrap" use:enhance={done}>
 						<input name="handle" placeholder="@username.tru" aria-label="Team member" required />
 						<select name="role" aria-label="Role"><option value="moderator">Moderator</option><option value="treasurer">Treasurer</option><option value="admin">Admin</option></select>
 						<button class="btn secondary">Add to team</button>
@@ -256,11 +258,13 @@
 		</section>
 		<section class="side" data-testimonials>
 			<h2>Testimonials</h2>
-			{#each data.testimonies as post (post.id)}
-				<PostCard {post} action="?/love" />
-			{:else}
-				<p class="card muted">No testimonials yet. Tag @{c.handle}.tru in a testimony to share one.</p>
-			{/each}
+			{#if data.testimonialList}<Testimonials t={data.testimonialList} name={c.name} {form} keep={`tab=${data.tab}`} />{/if}
+			{#if data.testimonies.length}
+				<h3>Testimonies that tag @{c.handle}.tru</h3>
+				{#each data.testimonies as post (post.id)}
+					<PostCard {post} action={act('love')} />
+				{/each}
+			{/if}
 		</section>
 	{/if}
 {/if}
@@ -268,6 +272,7 @@
 <style>
 	h1 { margin: 0; font-size: 1.3rem; }
 	h2 { font-size: 0.95rem; margin: 0 0 8px; }
+	h3 { font-size: 0.82rem; margin: 12px 0 8px; color: var(--text-md); }
 	.kind { font-weight: 900; font-size: 0.7rem; color: #c4b5fd; }
 	.hero { background: linear-gradient(135deg, #1c1a2e, #2a2545); color: #fff; border-radius: 24px; padding: 20px; margin-bottom: 14px; }
 	.hero .top { display: flex; gap: 14px; align-items: center; }

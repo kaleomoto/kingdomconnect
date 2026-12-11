@@ -3,6 +3,7 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import ReplyRate from '#lib/components/ReplyRate.svelte';
 	import PostCard from '#lib/components/PostCard.svelte';
+	import Testimonials from '#lib/components/Testimonials.svelte';
 	import { enhance } from '$app/forms';
 	import { formatEntry } from '#lib/units.js';
 	import { countryName, regionName } from '#lib/places.js';
@@ -33,7 +34,7 @@
 {#if data.saved && p.isOwn}<p class="saved" role="status">✓ Profile saved</p>{/if}
 {#if form?.action === 'block'}<p class="saved blocked" role="status">🚫 Blocked {p.name}</p>{/if}
 {#if form?.action === 'unblock'}<p class="saved" role="status">Unblocked {p.name}</p>{/if}
-{#if form?.error}<p class="error" role="alert">⚠ {form.error}</p>{/if}
+{#if form?.error && form?.action !== 'testimonial'}<p class="error" role="alert">⚠ {form.error}</p>{/if}
 
 <div class="profile" data-profile>
 	<div class="head">
@@ -177,7 +178,7 @@
 				</div>
 			{/each}
 		{:else}
-			<div class="empty">No testimonials yet</div>
+			<Testimonials t={data.testimonials} name={p.name} {form} keep="tab=testimonials" />
 		{/if}
 	</div>
 </div>

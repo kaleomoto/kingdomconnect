@@ -14,6 +14,8 @@ import {
 	petitionRecovery, removeService, restoreChurch, saveChurchItems, testimoniesFor
 } from '#lib/server/churches.js';
 import { parseEntry } from '#lib/units.js';
+import { testimonialsFor } from '#lib/server/testimonials.js';
+import { testimonialActions } from '#lib/server/testimonial-actions.js';
 import {
 	StoreError, acceptDelivery, addItem, businessOrders, businessPage, buyItem, confirmPayment, deleteItem, disputeOrder, markPaid,
 	myOrders, parsePrices, storeItems, updateItem
@@ -27,7 +29,7 @@ async function deletedChurch(db, handle) {
 }
 
 const TABS = ['feed', 'offers', 'needs', 'members', 'wallet', 'admin'];
-const BIZ_TABS = ['store', 'feed', 'orders', 'team', 'wallet'];
+const BIZ_TABS = ['store', 'feed', 'orders', 'testimonials', 'team', 'wallet'];
 
 async function whoIs(locals, handle) {
 	// A deleted church's handle still opens its page for its admins (to petition) and Kingdom Connect admins
@@ -52,6 +54,7 @@ export async function load(event) {
 			items: tab === 'store' ? await storeItems(locals.db, who.ownerId) : [],
 			mine: tab === 'orders' || tab === 'store' ? await myOrders(locals.db, { buyerId: locals.user.id, orgId: who.ownerId }) : [],
 			sales: tab === 'orders' && biz.canSpend ? await businessOrders(locals.db, { orgId: who.ownerId }) : [],
+			testimonialList: tab === 'testimonials' ? await testimonialsFor(locals.db, { target: { type: 'business', id: who.ownerId }, viewerId: locals.user.id }) : null,
 			spend: await spendingAs(event)
 		};
 	}
@@ -66,6 +69,7 @@ export async function load(event) {
 		org: { type: 'church', name: church.name, handle: church.handle }, church, tab,
 		posts: tab === 'feed' ? await listFeed(locals.db, { viewerId: locals.user.id, authorId: who.ownerId, limit: 50 }) : [],
 		testimonies: testimonyIds.length ? await listFeed(locals.db, { viewerId: locals.user.id, postIds: testimonyIds }) : [],
+		testimonialList: church.deleted ? null : await testimonialsFor(locals.db, { target: { type: 'church', id: who.ownerId }, viewerId: locals.user.id }),
 		spend: await spendingAs(event)
 	};
 }
@@ -95,6 +99,7 @@ const amountOf = (f) => {
 /** @type {import('./$types').Actions} */
 export const actions = {
 	love: loveAction,
+	...testimonialActions(async ({ locals, params }) => { const who = await whoIs(locals, params.handle); return { type: who.ownerType, id: who.ownerId }; }),
 	join: churchAction('join', ({ db, meId, orgId }) => joinChurch(db, { meId, orgId })),
 	leave: churchAction('leave', ({ db, meId, orgId }) => leaveChurch(db, { meId, orgId })),
 	claim: churchAction('claim', ({ db, meId, orgId, f }) => claimChurch(db, { meId, orgId, website: String(f.get('website') || '') })),

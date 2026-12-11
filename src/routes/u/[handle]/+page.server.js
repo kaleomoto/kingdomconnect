@@ -8,6 +8,8 @@ import { loveAction } from '#lib/server/love-action.js';
 import { replyRate } from '#lib/server/messages.js';
 import { block, blockCount, isBlocked, unblock } from '#lib/server/safety.js';
 import { coupleTarget, marriageOf } from '#lib/server/marriages.js';
+import { testimonialsFor } from '#lib/server/testimonials.js';
+import { testimonialActions } from '#lib/server/testimonial-actions.js';
 
 const TABS = ['posts', 'offers', 'needs', 'testimonials'];
 const norm = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -40,7 +42,8 @@ export async function load({ params, locals, url }) {
 		blocked: p.isOwn ? false : await isBlocked(locals.db, { meId: locals.user.id, type: 'person', id: p.id }),
 		blockCount: p.isOwn ? await blockCount(locals.db, locals.user.id) : null,
 		offers: lists.offers.map(row), needs: lists.needs.map(row),
-		posts: tab === 'posts' ? await listFeed(locals.db, { viewerId: locals.user.id, authorId: p.id }) : []
+		posts: tab === 'posts' ? await listFeed(locals.db, { viewerId: locals.user.id, authorId: p.id }) : [],
+		testimonials: tab === 'testimonials' ? await testimonialsFor(locals.db, { target: { type: 'person', id: p.id }, viewerId: locals.user.id }) : null
 	};
 }
 
@@ -53,6 +56,7 @@ async function personFor(locals, handle) {
 /** Loving a post here keeps you on the profile; blocking is one-directional (files 02, 23) */
 export const actions = {
 	love: loveAction,
+	...testimonialActions(async ({ locals, params }) => ({ type: 'person', id: (await personFor(locals, params.handle)).id })),
 	block: async ({ locals, params }) => {
 		const p = await personFor(locals, params.handle);
 		if (p.isOwn) return fail(400, { error: 'You can’t block yourself' });

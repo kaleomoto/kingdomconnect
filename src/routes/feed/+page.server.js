@@ -10,6 +10,8 @@ import { coupleOption } from '#lib/server/marriages.js';
 import { rsvp, setRsvpList, backProject, pledgeProject, EventError } from '#lib/server/events.js';
 import { parseEntry } from '#lib/units.js';
 import { UNIT_TOKEN, GOING, RSVP_PUBLIC, RSVP_PRIVATE, backedMessage, pledgedMessage, unitName } from '#lib/projects.js';
+import { PrayerError, prayFor, removePrayer, sharePrayer, todayRow } from '#lib/server/today.js';
+import { photoUrl } from '#lib/server/profiles.js';
 import { FULFILLED_NOTE, PHOTO_MAX, PHOTO_TOO_BIG, POST_DELETED } from '#lib/feed-rules.js';
 
 /** @type {import('./$types').PageServerLoad} */
@@ -17,13 +19,31 @@ export async function load({ locals, url }) {
 	const q = url.searchParams;
 	const view = await feed(locals.db, { viewerId: locals.user.id, tab: q.get('tab') || 'foryou', sort: q.get('sort'), filter: q.get('filter') || 'all' });
 	const b = await balancesFor(locals.db, 'person', locals.user.id);
-	return { ...view, trugv: b.TRUG.main.amount, couple: await coupleOption(locals.db, locals.user.id) };
+	const pv = (await locals.db.query(`select photo_version from accounts where id = $1`, [locals.user.id])).rows[0]?.photo_version ?? 0;
+	return {
+		...view, trugv: b.TRUG.main.amount, couple: await coupleOption(locals.db, locals.user.id),
+		today: await todayRow(locals.db, { viewerId: locals.user.id }), me: { name: locals.user.name, photo: photoUrl(locals.user.id, pv) }
+	};
 }
 
 const whole = (v) => { const s = String(v ?? '').replace(/[,\s]/g, ''); return /^\d+$/.test(s) ? BigInt(s) : null; };
 
 /** @type {import('./$types').Actions} */
+/** Prayer requests from the Today row (file 11) */
+const prayerAction = (name, fn) => async ({ request, locals }) => {
+	const f = await request.formData();
+	try {
+		return { action: name, ...(await fn(locals, f)) };
+	} catch (e) {
+		if (e instanceof PrayerError) return fail(400, { action: name, error: e.message });
+		throw e;
+	}
+};
+
 export const actions = {
+	prayer: prayerAction('prayer', (locals, f) => sharePrayer(locals.db, { authorId: locals.user.id, text: String(f.get('text') || ''), anonymous: f.get('anonymous') === 'on' })),
+	pray: prayerAction('pray', (locals, f) => prayFor(locals.db, { actorId: locals.user.id, requestId: String(f.get('requestId') || '') })),
+	unpray: prayerAction('unpray', (locals, f) => removePrayer(locals.db, { actorId: locals.user.id, requestId: String(f.get('requestId') || '') })),
 	post: async ({ request, locals }) => {
 		const f = await request.formData();
 		const content = String(f.get('content') || '');

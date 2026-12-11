@@ -3,6 +3,7 @@
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
 	import PostCard from '#lib/components/PostCard.svelte';
+	import TodayRow from '#lib/components/TodayRow.svelte';
 	import { textIsClean } from '#lib/wordfilter.js';
 	import { FEED_TABS, SORTS, LATEST_NOTE, filtersFor, PHOTO_MAX, PHOTO_TOO_BIG, TYPE_ICON, TYPE_LABEL } from '#lib/feed-rules.js';
 	import { GOAL_CURRENCIES, goalPreview, countsLine } from '#lib/projects.js';
@@ -71,10 +72,12 @@
 		return s ? `/feed?${s}` : '/feed';
 	};
 	// RSVPs, backing and pledges answer on their own card (file 05)
-	const message = $derived(['rsvp', 'rsvpList', 'back', 'pledge'].includes(form?.action) ? null : (form?.message ?? null));
+	const message = $derived(['rsvp', 'rsvpList', 'back', 'pledge', 'prayer', 'pray', 'unpray'].includes(form?.action) ? null : (form?.message ?? null));
 </script>
 
 <svelte:head><title>Home · Kingdom Connect</title></svelte:head>
+
+<TodayRow items={data.today} me={data.me} {form} />
 
 <form id="compose" method="POST" action="?/post" enctype="multipart/form-data" class="card" use:enhance={afterPost}>
 	<label class="label" for="content">Share with the community</label>
