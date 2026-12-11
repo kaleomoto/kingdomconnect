@@ -14,7 +14,7 @@
 <h1>Activity</h1>
 {#each data.items as n (n.id)}
 	<a class="card item" class:unread={n.unread} href={n.href} data-notification={n.kind}>
-		<span class="icon" aria-hidden="true">{n.kind === 'tag' ? '@' : '↩️'}</span>
+		<span class="icon" aria-hidden="true">{n.kind === 'tag' ? '@' : n.kind === 'marriage' ? '💍' : '↩️'}</span>
 		<span class="body">
 			<span><strong>{n.actorName}</strong> {n.text}</span>
 			{#if n.snippet}<span class="snippet muted">“{n.snippet}”</span>{/if}

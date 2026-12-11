@@ -7,6 +7,7 @@ import { profileByHandle } from '#lib/server/profiles.js';
 import { loveAction } from '#lib/server/love-action.js';
 import { replyRate } from '#lib/server/messages.js';
 import { block, blockCount, isBlocked, unblock } from '#lib/server/safety.js';
+import { coupleTarget, marriageOf } from '#lib/server/marriages.js';
 
 const TABS = ['posts', 'offers', 'needs', 'testimonials'];
 const norm = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -28,8 +29,14 @@ export async function load({ params, locals, url }) {
 		const b = await balancesFor(locals.db, 'person', p.id);
 		wallet = { TRUG: b.TRUG.main.amount, TRUT: b.TRUT.main.amount, TRUC: b.TRUC.main.amount };
 	}
+	// "Married to" shows once both have agreed; my own profile also shows a request that's waiting (file 08)
+	const m = await marriageOf(locals.db, p.id);
+	const marriage = m && (m.linked || p.isOwn)
+		? { linked: m.linked, spouse: m.spouse, iRequested: m.iRequested }
+		: null;
+	const couple = p.isOwn ? null : await coupleTarget(locals.db, { meId: locals.user.id, personId: p.id });
 	return {
-		p, tab, wallet, saved: url.searchParams.has('saved'), replyRate: await replyRate(locals.db, p.id),
+		p, tab, wallet, marriage, coupleConnect: couple ? { name: couple.name } : null, saved: url.searchParams.has('saved'), replyRate: await replyRate(locals.db, p.id),
 		blocked: p.isOwn ? false : await isBlocked(locals.db, { meId: locals.user.id, type: 'person', id: p.id }),
 		blockCount: p.isOwn ? await blockCount(locals.db, locals.user.id) : null,
 		offers: lists.offers.map(row), needs: lists.needs.map(row),

@@ -6,6 +6,8 @@ import { POST_TYPES, PHOTO_MAX, PHOTO_TOO_BIG, defaultSort, FEED_TABS, filtersFo
 import { commentsFor } from './comments.js';
 import { resolveTags, notifyTags } from './tags.js';
 import { checkEvent, checkProject, insertEvent, insertProject, detailsFor } from './events.js';
+import { photoUrl } from './profiles.js';
+import { couplePostName } from '../marriage.js';
 
 export { POST_TYPES };
 export const LOVE_AMOUNTS = [1n, 5n, 10n, 25n];
@@ -41,7 +43,7 @@ async function speaksFor(q, actorId, orgId, roles = ['admin', 'moderator']) {
  * Make a post. `as` posts for a church or business page the person helps run. A photo must be under
  * 4 MB. A boost sets `budget` TRUgv aside in the Ad Budget Escrow, bidding `bid` TRUgv per view.
  */
-export async function createPost(db, { actorId, as = null, type = 'post', content, photo = null, boost = null, event = null, project = null }) {
+export async function createPost(db, { actorId, as = null, couple = false, type = 'post', content, photo = null, boost = null, event = null, project = null }) {
 	content = String(content || '').trim();
 	if (!POST_TYPES.includes(type)) throw new PostError('type', 'Pick a post type');
 	// Events and projects also carry a title, a date or a goal (file 05); every post needs a description
@@ -53,6 +55,15 @@ export async function createPost(db, { actorId, as = null, type = 'post', conten
 	const author = as ? { type: as.type, id: as.id } : { type: 'person', id: actorId };
 	if (author.type !== 'person') {
 		if (!['church', 'business'].includes(author.type) || !(await speaksFor(db, actorId, author.id))) throw new PostError('forbidden', 'Only the page’s admins and moderators can post for it');
+	}
+	// A post from the marriage (file 08) is signed by both spouses but stays the poster's own
+	let marriageId = null;
+	if (couple) {
+		if (author.type !== 'person') throw new PostError('couple', 'Only you can post from your marriage');
+		marriageId = (await db.query(
+			`select m.id from marriage_spouses s join marriages m on m.id = s.marriage_id and m.status = 'linked' where s.account_id = $1`,
+			[actorId])).rows[0]?.id;
+		if (!marriageId) throw new PostError('couple', 'You’re not linked to a spouse anymore');
 	}
 	let mime = null;
 	if (photo && photo.length) {
@@ -70,8 +81,8 @@ export async function createPost(db, { actorId, as = null, type = 'post', conten
 	const id = randomUUID();
 	const insert = async (q) => {
 		const { rows } = await q.query(
-			`insert into posts (id, author_type, author_id, actor_id, type, content) values ($1, $2, $3, $4, $5, $6) returning id, created_at`,
-			[id, author.type, author.id, actorId, type, content]);
+			`insert into posts (id, author_type, author_id, actor_id, type, content, marriage_id) values ($1, $2, $3, $4, $5, $6, $7) returning id, created_at`,
+			[id, author.type, author.id, actorId, type, content, marriageId]);
 		if (mime) await q.query(`insert into post_photos (post_id, mime, image) values ($1, $2, $3)`, [id, mime, photo]);
 		if (ev) await insertEvent(q, id, ev);
 		if (pr) await insertProject(q, id, pr);
@@ -228,12 +239,19 @@ const SELECT = `
 	       (select count(*) from post_views v where v.post_id = p.id)::int as views,
 	       exists (select 1 from post_photos ph where ph.post_id = p.id) as has_photo,
 	       b.bid::text as boost_bid, (b.budget - b.spent - b.refunded)::text as boost_left, b.budget::text as boost_budget,
-	       (p.author_type <> 'person' and exists (select 1 from org_roles r where r.org_id = p.author_id and r.account_id = $1 and r.role = 'admin')) as i_admin
+	       (p.author_type <> 'person' and exists (select 1 from org_roles r where r.org_id = p.author_id and r.account_id = $1 and r.role = 'admin')) as i_admin,
+	       mg.id as marriage_id, mg.husband_id, mh.display_name as husband_name, mh.photo_version as husband_pv, hh.handle as husband_handle,
+	       mg.wife_id, mw.display_name as wife_name, mw.photo_version as wife_pv, hw.handle as wife_handle
 	from posts p
 	left join accounts a on p.author_type = 'person' and a.id = p.author_id and a.deleted_at is null
 	left join organizations o on p.author_type <> 'person' and o.id = p.author_id and o.deleted_at is null
 	left join handles h on h.owner_type = p.author_type and h.owner_id = p.author_id
 	left join post_boosts b on b.post_id = p.id
+	left join marriages mg on mg.id = p.marriage_id and mg.status = 'linked'
+	left join accounts mh on mh.id = mg.husband_id and mh.deleted_at is null
+	left join accounts mw on mw.id = mg.wife_id and mw.deleted_at is null
+	left join handles hh on hh.owner_type = 'person' and hh.owner_id = mg.husband_id
+	left join handles hw on hw.owner_type = 'person' and hw.owner_id = mg.wife_id
 	where p.deleted_at is null and p.group_id is null and coalesce(a.id, o.id) is not null`;
 // The feed leaves out accounts I've blocked (files 02, 23)
 const NOT_BLOCKED = `not exists (select 1 from blocks bl where bl.blocker_id = $1 and bl.blocked_type = p.author_type and bl.blocked_id = p.author_id)`;
@@ -252,15 +270,25 @@ function shape(r, viewerId) {
 		boost: own && r.boost_budget ? { budget: r.boost_budget, bid: r.boost_bid, left: left.toString() } : null,
 		mine: r.author_type === 'person' && r.author_id === viewerId, // you can't love your own post
 		canDelete: !!own, canFulfill: !!own && r.type === 'need',
+		couple: coupleOf(r),
 		_bid: r.boost_bid ? BigInt(r.boost_bid) : 0n, _left: left
 	};
 }
 const strip = ({ _bid, _left, ...p }) => p;
 
+/** A post from a marriage: both spouses, husband first, signed "Marcus & Rachel T." */
+function coupleOf(r) {
+	if (!r.marriage_id || !r.husband_name || !r.wife_name) return null;
+	const husband = { id: r.husband_id, name: r.husband_name, handle: r.husband_handle, photo: photoUrl(r.husband_id, r.husband_pv) };
+	const wife = { id: r.wife_id, name: r.wife_name, handle: r.wife_handle, photo: photoUrl(r.wife_id, r.wife_pv) };
+	return { name: couplePostName(husband, wife), husband, wife };
+}
+
 /** Posts newest first: one author's (a profile), one post, or everyone's */
 export async function listFeed(db, { viewerId, limit = 50, authorId = null, postId = null, postIds = null }) {
 	const where = [], params = [viewerId || null, limit];
-	if (authorId) { params.push(authorId); where.push(`p.author_id = $${params.length}`); }
+	// A profile shows its own posts and the posts from its marriage, whichever spouse wrote them
+	if (authorId) { params.push(authorId); where.push(`(p.author_id = $${params.length} or $${params.length} in (mg.husband_id, mg.wife_id))`); }
 	if (postId) { params.push(postId); where.push(`p.id = $${params.length}`); }
 	if (postIds) { params.push(postIds.filter((id) => UUID.test(String(id)))); where.push(`p.id = any($${params.length}::uuid[])`); }
 	if (!authorId && !postId) where.push(NOT_BLOCKED);

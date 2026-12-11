@@ -279,6 +279,24 @@ signer, so private keys never sit in the app's settings.
 - Backers count people, not gifts: someone who backs twice is one backer. (The prototype counted each
   gift.) The 💛 🕐 ⛓ buttons on a project open the wallet's Send with the owner filled in.
 
+## Married couples
+
+- 💍 Marriage (`/account/marriage`, from Edit profile) links two profiles once both agree. You search
+  for your spouse, say whether you're the husband or the wife, and send a request; they confirm or
+  decline it in their own Marriage page (and Activity). Until then your profile says "Waiting for them
+  to confirm". Each person can be in one marriage, pending or linked, and can't ask someone they've
+  blocked. Either spouse can unlink; "Married to" then comes off both profiles.
+- With "Have the Connect button message our marriage" on (a setting both spouses share), the Connect
+  buttons on both profiles turn deep pink and open one group chat with both of them, named
+  "Husband & Wife", husband first. Each member gets one such chat per couple, whichever profile they
+  start from. Someone who has blocked either spouse gets a normal one-to-one chat instead. Match cards
+  show "💍 CONNECT" for such couples.
+- In New Post, a linked spouse can post as the couple ("Marcus & Rachel T.": both first names and the
+  husband's surname). The post shows both pictures, the husband's in front on the left, and appears on
+  both profiles. The name opens the husband's profile; each picture opens that spouse's. The spouse who
+  posted stays its author, so loves and TRUgv go to their wallet and lovers become their supporters.
+  After unlinking, the post goes back to being only theirs.
+
 ## Sign in with Google and Apple
 
 Members can join and sign in with Google or Apple, and connect either to an existing account on their
@@ -374,7 +392,8 @@ from loves, with up to 100 numbered pins on each list; MatchConnect (offers and 
 city, state, country and app-wide groups); church and
 business roles (admin, moderator, treasurer), with treasurers able to withdraw and send; the home feed (five kinds of post, photos, boosts, tabs, Top and Latest,
 filters, views, fulfilled needs) and loves; comments, replies, @tags, notifications and sharing
-posts; events, RSVPs, the calendar and projects with backing and dollar pledges; Connect messages, group chats, chatgroups, notices and reply rate; the wallet with sending, history, daily grants, TRUc withdrawals and deposits; the
+posts; events, RSVPs, the calendar and projects with backing and dollar pledges; married couples (linked
+profiles, couple Connect and posts from the marriage); Connect messages, group chats, chatgroups, notices and reply rate; the wallet with sending, history, daily grants, TRUc withdrawals and deposits; the
 ledger, its nightly checks and its fingerprints on chain; the scheduled jobs.
 
 Next, roughly in spec order: churches' and

@@ -13,6 +13,7 @@
 	// /feed?compose=event opens the composer ready for an event (the calendar's "+ New Event")
 	let type = $state(['event', 'project'].includes(page.url.searchParams.get('compose') ?? '') ? page.url.searchParams.get('compose') : 'post');
 	let content = $state('');
+	let postAs = $state('me'); // 'me' or 'couple' (file 08)
 	let busy = $state(false);
 	let photoInput = $state();
 	let photoPreview = $state(null);
@@ -54,7 +55,7 @@
 	}
 	const afterPost = () => { busy = true; return async ({ result, update }) => {
 		if (result.type === 'success') {
-			content = ''; type = 'post'; boostOn = false; budget = ''; clearPhoto();
+			content = ''; type = 'post'; postAs = 'me'; boostOn = false; budget = ''; clearPhoto();
 			ev = { title: '', date: '', start: '', end: '', capacity: '', venue: '', address: '' };
 			pr = { title: '', goal: '', currency: 'TRUgv' };
 		}
@@ -77,6 +78,16 @@
 
 <form id="compose" method="POST" action="?/post" enctype="multipart/form-data" class="card" use:enhance={afterPost}>
 	<label class="label" for="content">Share with the community</label>
+	{#if data.couple}
+		<div class="row post-as" role="radiogroup" aria-label="Post as">
+			<button type="button" class="chip" role="radio" aria-checked={postAs === 'me'} onclick={() => (postAs = 'me')}>👤 Yourself</button>
+			<button type="button" class="chip couple" role="radio" aria-checked={postAs === 'couple'} onclick={() => (postAs = 'couple')} data-post-as-couple>💍 {data.couple.name}</button>
+		</div>
+		<input type="hidden" name="postAs" value={postAs} />
+		{#if postAs === 'couple'}
+			<p class="couple-note" data-couple-post-note>Posted as {data.couple.name}, with both of your pictures. It shows on both of your profiles, and tapping the name opens {data.couple.husbandFirst}’s profile first. Loves, TRUgv and project funds on it go to your wallet, since you’re the one posting it.</p>
+		{/if}
+	{/if}
 	<div class="row types" role="radiogroup" aria-label="Post type">
 		{#each TYPES as [k, l]}
 			<button type="button" class="chip" role="radio" aria-checked={type === k} onclick={() => (type = k)}>{l}</button>
@@ -178,6 +189,9 @@
 {/each}
 
 <style>
+	.post-as { margin-bottom: 6px; }
+	.chip.couple[aria-checked='true'] { border-color: #C2185B; background: #FCE4EC; color: #9D1149; }
+	.couple-note { font-size: 11px; color: #9D1149; font-weight: 700; line-height: 1.45; margin: 0 0 8px; }
 	.types { margin-bottom: 8px; flex-wrap: wrap; }
 	.details { border: 1px solid #0369a133; background: #eff6ff; border-radius: 14px; padding: 12px; margin: 0 0 10px; display: flex; flex-direction: column; gap: 8px; }
 	.details.project { border-color: #7c3aed33; background: #f5f0ff; }

@@ -88,6 +88,17 @@
 		</p>
 	{/if}
 	{#if p.jobTitle}<p class="job" data-profile-job>{p.jobTitle}</p>{/if}
+	{#if data.marriage?.linked}
+		<p class="married" data-profile-married>
+			<span aria-hidden="true">💍</span>Married to <a href={`/u/${data.marriage.spouse.handle}`}>{data.marriage.spouse.name}</a>
+			{#if p.isOwn}<a class="manage" href="/account/marriage">Manage</a>{/if}
+		</p>
+	{:else if data.marriage}
+		<a class="married pending" href="/account/marriage" data-profile-marriage-pending>
+			<span aria-hidden="true">💍</span>
+			{#if data.marriage.iRequested}Waiting for them to confirm · {data.marriage.spouse.name}{:else}{data.marriage.spouse.name} wants to link as married · Review{/if}
+		</a>
+	{/if}
 	{#if p.bio}
 		<p class="bio" data-profile-bio>{p.bio}</p>
 	{:else if p.isOwn}
@@ -121,7 +132,8 @@
 		{/if}
 	{:else}
 		<div class="btns">
-			<a class="pbtn connect" href={`/connect/to/${p.handle}`}><Icon name="message" size={16} sw={2.1} />Connect</a>
+			<a class="pbtn connect" class:couple={!!data.coupleConnect} href={`/connect/to/${p.handle}`}
+				data-couple-connect={data.coupleConnect ? '' : undefined} title={data.coupleConnect ? `Message ${data.coupleConnect.name} together` : undefined}><Icon name="message" size={16} sw={2.1} />Connect</a>
 			<button class="pbtn" onclick={() => (sendOpen = !sendOpen)} aria-expanded={sendOpen}>Send money<Icon name={sendOpen ? 'chevUp' : 'chevDown'} size={15} sw={2.2} /></button>
 		</div>
 		{#if sendOpen}
@@ -215,6 +227,11 @@
 	.pbtn { flex: 1; height: 38px; border: none; border-radius: 12px; background: #f3f4f6; color: var(--text); font: 700 0.88rem var(--font); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; text-decoration: none; padding: 0 12px; }
 	.pbtn:hover { background: #e9eaec; }
 	.pbtn.connect, .pbtn.teal { background: var(--teal-dk); color: #fff; }
+	.pbtn.connect.couple { background: #C2185B; }
+	.married { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; font-size: 13.5px; font-weight: 600; color: var(--text-md); }
+	.married a { font-weight: 800; color: #C2185B; text-decoration: none; }
+	.married .manage { color: var(--text-soft); font-size: 12.5px; font-weight: 700; padding-left: 4px; }
+	a.married.pending { color: #9D1149; text-decoration: none; background: #FCE4EC; border-radius: 10px; padding: 6px 10px; width: fit-content; }
 	.pbtn.small { height: 34px; font-size: 0.82rem; background: #fff; border: 1px solid var(--border); }
 	.wallet { margin-top: 12px; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid #eef0f2; border-radius: 16px; background: #fff; text-decoration: none; color: var(--text-soft); }
 	.bals { flex: 1; display: flex; gap: 16px; flex-wrap: wrap; min-width: 0; }

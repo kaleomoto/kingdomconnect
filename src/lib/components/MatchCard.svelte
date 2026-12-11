@@ -19,11 +19,14 @@
 	{#if offers.length}<p class="line"><span class="o">Offers:</span> {offers.join(', ')}</p>{/if}
 	{#if needs.length}<p class="line"><span class="n">Needs:</span> {needs.join(', ')}</p>{/if}
 	{#if m.mine && !m.offers.length && !m.needs.length}<p class="line hint">No offers or needs yet — add them so others can match</p>{/if}
-	{#if !m.mine && m.handle}<a class="go" href={`/connect/to/${m.handle}`} aria-label={`Connect with ${m.name}`}>CONNECT</a>{/if}
+	{#if !m.mine && m.handle && m.couple}
+		<a class="go couple" href={`/connect/to/${m.handle}`} aria-label={`Connect with ${m.couple}`} data-couple-connect>💍 CONNECT</a>
+	{:else if !m.mine && m.handle}<a class="go" href={`/connect/to/${m.handle}`} aria-label={`Connect with ${m.name}`}>CONNECT</a>{/if}
 	{#if !org}<a class="go plain" href={`/u/${m.handle}`}>See profile</a>{/if}
 </article>
 
 <style>
+	.go.couple { background: #C2185B; color: #fff; }
 	.mcard { position: relative; flex-shrink: 0; width: 156px; background: #fff; border: 1px solid var(--border); border-radius: 18px; padding: 14px 12px; text-align: center; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06); display: flex; flex-direction: column; align-items: center; scroll-snap-align: start; }
 	.mcard.org { border-color: color-mix(in srgb, #7c3aed 25%, white); }
 	.mcard[data-kind='business'] { border-color: color-mix(in srgb, #b45309 25%, white); }

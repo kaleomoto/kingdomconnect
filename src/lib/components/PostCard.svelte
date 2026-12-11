@@ -32,10 +32,22 @@
 
 <article class="card post" data-post-id={post.id} data-post-type={post.type} bind:this={el}>
 	<header>
+		{#if post.couple}
+			{@const { husband, wife } = post.couple}
+			<!-- A post from a marriage (file 08): both pictures, the husband's in front on the left; the name opens his profile -->
+			<span class="who couple" data-byline-couple>
+				<span class="pair" data-couple-avatar>
+					<a class="pic wife" href={`/u/${wife.handle}`} aria-label={`${wife.name}'s profile`} data-spouse="wife"><Avatar name={wife.name} size={31} pic={wife.photo} /></a>
+					<a class="pic husband" href={`/u/${husband.handle}`} aria-label={`${husband.name}'s profile`} data-spouse="husband"><Avatar name={husband.name} size={31} pic={husband.photo} /></a>
+				</span>
+				<a class="cname" href={`/u/${husband.handle}`} data-couple-name><strong>{post.couple.name}</strong>{' '}<span class="muted mono">@{husband.handle}.tru &amp; @{wife.handle}.tru</span></a>
+			</span>
+		{:else}
 		<svelte:element this={profileHref ? 'a' : 'span'} class="who" href={profileHref}>
 			<Avatar name={post.authorName} size={36} pic={post.authorPhoto} kind={post.authorType} />
 			<span><strong>{post.authorName}</strong>{' '}<span class="muted mono">@{post.authorHandle}.tru</span></span>
 		</svelte:element>
+		{/if}
 		<span class="meta">
 			{#if post.boosted}<span class="boosted" title="This post is boosted">🚀 Boosted</span>{/if}
 			<span class="muted">{ago(post.at)}</span>
@@ -105,6 +117,12 @@
 {/if}
 
 <style>
+	.who.couple { display: flex; align-items: center; gap: 10px; min-width: 0; }
+	.pair { position: relative; width: 55px; height: 36px; flex-shrink: 0; }
+	.pair .pic { position: absolute; line-height: 0; }
+	.pair .wife { left: 23px; top: 2px; z-index: 1; }
+	.pair .husband { left: -2px; top: 0; z-index: 2; padding: 2px; background: #fff; border-radius: 5px; }
+	.cname { color: inherit; text-decoration: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.post { position: relative; }
 	header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
 	.who { display: flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; min-width: 0; }

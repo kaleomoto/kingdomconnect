@@ -5,6 +5,7 @@ import { catalog, categoryIndex, matchPage, pairScore, setItems, setLocation, se
 import { APP_URL } from '../support/world.mjs';
 import { block } from '../../src/lib/server/safety.js';
 import { setChurches } from '../../src/lib/server/profiles.js';
+import { linkCouple } from './marriages.steps.mjs';
 
 const place = (text) => { const [city, region, country] = text.split(',').map((s) => s.trim()); return { city, region, country }; };
 const quoted = (text) => [...text.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
@@ -339,5 +340,17 @@ Then(/^my Connect chat with (\w+) opens$/, async function (who) {
 	const p = await this.person(who);
 	assert.equal((await this._page.locator('.name').first().innerText()).trim(), p.name);
 });
-Given(/^Marcus and Rachel are married and turned on couple Connect$/, function () { return 'pending'; }); // file 08
-Then(/^Marcus's match card offers "([^"]+)"$/, function (_text) { return 'pending'; });
+// Couple Connect (file 08): Marcus's card messages him and Rachel together
+Given(/^Marcus and Rachel are married and turned on couple Connect$/, async function () {
+	// Marcus is a match: in my city, offering what I need
+	await setItems(await this.db(), { actorId: me(this), kind: 'need', items: ['accounting'] });
+	const marcus = await person(this, 'Marcus', 'Honolulu, HI, US', { offers: ['accounting'] });
+	await linkCouple(this, marcus, await this.person('Rachel'), { coupleConnect: true });
+});
+Then(/^Marcus's match card offers "([^"]+)"$/, async function (text) {
+	const page = await matchPageInBrowser(this);
+	this.acted = true;
+	const link = page.locator('[data-match="Marcus T."]').first().getByRole('link', { name: text, exact: true });
+	await link.waitFor();
+	assert.equal((await link.innerText()).trim(), '💍 CONNECT');
+});

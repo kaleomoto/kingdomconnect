@@ -2,7 +2,17 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { AccountError } from '#lib/server/accounts.js';
 import { MatchError } from '#lib/server/match.js';
+import { marriageOf } from '#lib/server/marriages.js';
+import { firstName } from '#lib/marriage.js';
 import { ProfileError, churchesOf, photoUrl, removePhoto, setPhoto, updateProfile } from '#lib/server/profiles.js';
+
+/** "Married to Rachel K.", or a request that's waiting (file 08) */
+async function marriageLine(db, meId) {
+	const m = await marriageOf(db, meId);
+	if (!m) return null;
+	if (m.linked) return `Married to ${m.spouse?.name}`;
+	return m.iRequested ? `Waiting for ${firstName(m.spouse?.name)} to confirm your marriage link` : `${m.spouse?.name} wants to link as married · Review`;
+}
 
 /** @type {import('./$types').PageServerLoad} */
 export async function load({ locals }) {
@@ -13,7 +23,8 @@ export async function load({ locals }) {
 			name: a.display_name, handle: locals.user.handle, bio: a.bio, jobTitle: a.job_title, website: a.website,
 			city: a.city ?? '', region: a.region ?? '', country: a.country ?? 'US', timeZone: a.time_zone, photo: photoUrl(locals.user.id, a.photo_version)
 		},
-		churches: await churchesOf(locals.db, locals.user.id)
+		churches: await churchesOf(locals.db, locals.user.id),
+		marriageLine: await marriageLine(locals.db, locals.user.id)
 	};
 }
 

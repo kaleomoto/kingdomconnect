@@ -6,6 +6,7 @@ import { moneyMessage } from '#lib/server/money.js';
 import { loveAction } from '#lib/server/love-action.js';
 import { addComment, deleteComment, giftComment, giftSent, CommentError } from '#lib/server/comments.js';
 import { actingAs, spendingAs } from '#lib/server/acting.js';
+import { coupleOption } from '#lib/server/marriages.js';
 import { rsvp, setRsvpList, backProject, pledgeProject, EventError } from '#lib/server/events.js';
 import { parseEntry } from '#lib/units.js';
 import { UNIT_TOKEN, GOING, RSVP_PUBLIC, RSVP_PRIVATE, backedMessage, pledgedMessage, unitName } from '#lib/projects.js';
@@ -16,7 +17,7 @@ export async function load({ locals, url }) {
 	const q = url.searchParams;
 	const view = await feed(locals.db, { viewerId: locals.user.id, tab: q.get('tab') || 'foryou', sort: q.get('sort'), filter: q.get('filter') || 'all' });
 	const b = await balancesFor(locals.db, 'person', locals.user.id);
-	return { ...view, trugv: b.TRUG.main.amount };
+	return { ...view, trugv: b.TRUG.main.amount, couple: await coupleOption(locals.db, locals.user.id) };
 }
 
 const whole = (v) => { const s = String(v ?? '').replace(/[,\s]/g, ''); return /^\d+$/.test(s) ? BigInt(s) : null; };
@@ -45,7 +46,7 @@ export const actions = {
 			: null;
 		const project = type === 'project' ? { title: field('projectTitle'), goal: field('goal'), currency: field('currency') } : null;
 		try {
-			await createPost(locals.db, { actorId: locals.user.id, type, content, photo, boost, event, project });
+			await createPost(locals.db, { actorId: locals.user.id, couple: f.get('postAs') === 'couple', type, content, photo, boost, event, project });
 		} catch (e) {
 			if (e instanceof PostError || e instanceof EventError) return fail(400, { action: 'post', content, type, error: e.message });
 			if (e instanceof LedgerError) return fail(400, { action: 'post', content, type, error: e.code === 'insufficient_funds' ? '⚠ Exceeds balance' : moneyMessage(e, 'TRUG') });

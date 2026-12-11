@@ -137,7 +137,16 @@
 	<button class="btn block" disabled={!canSave}>Save Profile</button>
 </form>
 
+<a class="card marriage-link" href="/account/marriage" data-marriage-link>
+	<span aria-hidden="true">💍</span>
+	<span><strong>Marriage</strong><small>{data.marriageLine ?? 'Link your profile with your spouse’s'}</small></span>
+	<span aria-hidden="true">›</span>
+</a>
+
 <style>
+	.marriage-link { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 12px 14px; text-decoration: none; color: var(--text); }
+	.marriage-link span:nth-child(2) { flex: 1; display: flex; flex-direction: column; }
+	.marriage-link small { color: #9D1149; font-weight: 600; }
 	.top { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
 	.top h1 { margin: 0; font-size: 1.3rem; }
 	.back { font-weight: 800; text-decoration: none; }

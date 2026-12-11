@@ -237,6 +237,22 @@ export async function matchPage(db, viewerId) {
 	});
 	for (const g of groups) g.members = g.on ? g.members.sort(byScore).map(strip) : [];
 
+	// A married couple with couple Connect on: their cards' CONNECT messages them both (file 08), unless
+	// I've blocked either of them
+	const shown = [...new Set(groups.flatMap((g) => g.members.filter((c) => c.kind === 'person').map((c) => c.id)))];
+	if (shown.length) {
+		const couples = (await db.query(
+			`select s.account_id, h.display_name as husband, w.display_name as wife from marriage_spouses s
+			 join marriages m on m.id = s.marriage_id and m.status = 'linked' and m.couple_connect
+			 join accounts h on h.id = m.husband_id join accounts w on w.id = m.wife_id
+			 where s.account_id = any($1::uuid[]) and $2 not in (m.husband_id, m.wife_id)
+			   and not exists (select 1 from blocks b where b.blocker_id = $2 and b.blocked_type = 'person' and b.blocked_id in (m.husband_id, m.wife_id))`,
+			[shown, viewerId])).rows;
+		const first = (n) => String(n || '').trim().split(/\s+/)[0];
+		const names = new Map(couples.map((r) => [r.account_id, `${first(r.husband)} and ${first(r.wife)}`]));
+		for (const g of groups) for (const c of g.members) if (c.kind === 'person' && names.has(c.id)) c.couple = names.get(c.id);
+	}
+
 	return {
 		me: { ...me, ...mine, settings, hasPlace: !!me.country },
 		yours: orgCards.filter((o) => o.mine).sort(byScore).map(strip),
