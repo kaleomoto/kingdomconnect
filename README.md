@@ -473,6 +473,34 @@ Gherkin file 15. Both live on the wallet page.
   Until a steward connects it, nobody can send from it. The storefront escrow can never be connected or
   exported.
 
+## The Market
+
+Gherkin file 16. Me → 📈 Market (`/market`).
+
+- **Prices.** Each token is worth its last trade, in dollars. Before its first trade it sits at its
+  opening price: TRUgv $0.002 ($1 = 500 TRUgv), TRUtyu $1, TRUcys $1. A trade paid in another token is
+  priced through that token (100 TRUtyu for 50 TRUgv at $0.002 a TRUgv makes TRUtyu $0.001). The chart
+  shows recent trades; press and drag along it to read the price of the nearest trade.
+- **Sell orders** hold the seller's tokens in the Market Escrow wallets. **Buy orders** hold the buyer's
+  payment there. Cancelling returns what's held. A new order first fills against opposite orders that pay
+  in the same token at that price or better: a sell order sells into the highest buy orders first, a buy
+  order takes whole listings, cheapest first.
+- **Paid in tokens**, a trade settles at once (a swap). A listing worth less than one whole unit of what
+  it's priced in can't settle.
+- **Paid in dollars**, the money changes hands outside the app: the buyer marks the payment sent, the
+  tokens stay in escrow, and the seller confirms the payment arrived to release them. There is no card
+  payment or dispute process for these yet.
+- **TRUcys can't be split**, so trades paid in TRUcys settle in whole TRUcys: a seller sells up to the
+  next whole TRUcys when they have enough (6 TRUtyu at 0.4 becomes 8 for 3 TRUcys), else rounds down; a
+  buy order rounds up (19 TRUtyu at 0.4 becomes 20 for 8 TRUcys).
+- **Credits mode.** Every Market action needs a verified ID from a place where trading is open, and
+  says why not otherwise ("🔒 Trading isn't available until you verify your ID", or "… in Texas"). The
+  place comes from `accounts.id_country` and `id_region`, which ID verification (file 17) will fill in.
+  Prices and the book stay visible.
+- Quantities are whole TRUgv, TRUtyu and TRUcys. Every money move is one ledger transaction
+  (`market_trade`); orders and trades are in `market_orders` and `market_trades`
+  (`src/lib/server/market.js`).
+
 ## Terms, privacy and community guidelines
 
 - `/terms`, `/privacy` and `/guidelines` are public pages written in plain language, each with an
@@ -595,7 +623,7 @@ profiles, couple Connect and posts from the marriage); church pages (joining, ta
 roles, the church wallet and donations, live streams and services, deleting and recovery); business pages and storefronts (items in dollars and TRUcoin, escrow,
 disputes, dollar orders); testimonials with pins by plan, prayer requests and the Today row; the bottom bar, the Discover and Me hubs,
 search ranked by nearness, places on a built-in map and wallet addresses on the Chain;
-Connect messages, group chats, chatgroups, notices and reply rate; the wallet with sending (to .tru names or addresses), coin colors, the currency key, earned TRUgv deposits, statements, history, daily grants, TRUc withdrawals and deposits; buying TRUgac and the three membership plans (payments through a test provider until a card provider is connected); the Jubilee Supply's TRUtyu-to-TRUcys exchange and separate wallets with private keys; the
+Connect messages, group chats, chatgroups, notices and reply rate; the wallet with sending (to .tru names or addresses), coin colors, the currency key, earned TRUgv deposits, statements, history, daily grants, TRUc withdrawals and deposits; buying TRUgac and the three membership plans (payments through a test provider until a card provider is connected); the Jubilee Supply's TRUtyu-to-TRUcys exchange and separate wallets with private keys; the peer Market with sell and buy orders, swaps, dollar trades and live prices; the
 ledger, its nightly checks and its fingerprints on chain; the scheduled jobs.
 
 Next, roughly in spec order: groups (28), the word filter's blocking rules (23), connecting a card payment provider for TRUgac and plans (14), and the admin panel (25), which will give the TRUc price a screen.

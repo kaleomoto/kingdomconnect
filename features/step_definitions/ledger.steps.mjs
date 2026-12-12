@@ -12,6 +12,8 @@ import { TOKEN_BY_UNIT } from '../support/world.mjs';
 
 const num = (s) => BigInt(String(s).replace(/,/g, ''));
 const SYSTEM = { 'Jubilee Supply': 'jubilee_supply', 'Storefront Escrow': 'storefront_escrow', 'Ad Budget Escrow': 'ad_budget_escrow', Mint: 'mint', Bridge: 'bridge' };
+// File 16's Market holds sell orders' tokens and buy orders' payments in escrow, in a system wallet of its own
+const LATER_SYSTEM = { 'Market Escrow': 'market_escrow' };
 const walletsOf = async (db, type, id) => (await db.query(`select kind, token from wallets where owner_type = $1 and owner_id = $2 order by kind, token`, [type, id])).rows.map((r) => `${r.kind}:${r.token}`);
 
 // ── Wallets ──
@@ -20,7 +22,7 @@ Then(/^(each member|each church|each business|each group|Kingdom Connect) has (.
 	if (who === 'each group') return 'pending'; // groups aren't built in the SvelteKit app yet
 	if (who === 'Kingdom Connect') {
 		const kinds = (await db.query(`select distinct kind from wallets where owner_type = 'system'`)).rows.map((r) => r.kind).sort();
-		assert.deepEqual(kinds, Object.values(SYSTEM).sort());
+		assert.deepEqual(kinds, [...Object.values(SYSTEM), ...Object.values(LATER_SYSTEM)].sort());
 		return;
 	}
 	if (who === 'each member') return assert.deepEqual(await walletsOf(db, 'person', this.me.id), ['earned:TRUG', 'main:TRUC', 'main:TRUG', 'main:TRUT']);

@@ -19,14 +19,16 @@ export const SYSTEM_WALLETS = {
 	jubilee_supply: ['TRUG', 'TRUT', 'TRUC'],
 	storefront_escrow: ['TRUG', 'TRUT', 'TRUC'],
 	ad_budget_escrow: ['TRUG'],
-	bridge: ['TRUC'] // TRUc that has left the app for BNB Smart Chain
+	bridge: ['TRUC'], // TRUc that has left the app for BNB Smart Chain
+	market_escrow: ['TRUG', 'TRUT', 'TRUC'] // tokens listed for sale and payments held for buy orders (file 16)
 };
 export const SYSTEM_WALLET_LABEL = {
 	mint: 'Mint',
 	jubilee_supply: 'Jubilee Supply',
 	storefront_escrow: 'Storefront Escrow',
 	ad_budget_escrow: 'Ad Budget Escrow',
-	bridge: 'Bridge'
+	bridge: 'Bridge',
+	market_escrow: 'Market Escrow'
 };
 
 /** Wallets every member, church, business and group gets */
