@@ -569,6 +569,36 @@ in what ads pay. The code is in `src/lib/server/ads.js`, with the page parts in
   TRUgv is spent on views, campaigns wait, and new boosts say "🕯️ Happy Sabbath — boosts resume at
   sundown". Members with no place on their profile use a point at 30° N, 0°.
 
+## ProjectPool timers and Proof of Act
+
+Gherkin file 19 (weights from file 32). Members time what they give: each offer has a public Proof of Act
+timer, and there are personal timers (prayer, worship, exercising, volunteering, studying, commute, plus
+any the member adds). A witness confirms each claim before its TRUtyu is minted. The code is in
+`src/lib/server/projectpool.js`, `src/lib/job-weights.js` and `/projectpool`.
+
+- **Weights** are the TRUtyu a timer earns per minute. All 497 jobs in 42 categories, the personal timers
+  and a few other names are in `src/lib/job-weights-data.js`, generated from file 32's tables. A custom
+  offer earns the first listed job whose name it contains, else its category's average (rounded), else 1.
+  "Exercise" shares "exercising"'s weight.
+- **Timers earn one TRUtyu at a time** ("You earn 1 TRUtyu every 3s" at 20 per minute), from the
+  milliseconds timed, so part of a TRUtyu carries over a pause. Only one timer runs at a time ("⚠ Pause
+  your active timer before starting a new one"). A session stops by itself at 10 hours. The server keeps
+  when the current run began; the page reads the time from the clock, so it stays right after switching
+  apps. A timer's weight is fixed when it first starts.
+- **Trimming:** while paused, "✂️ Accidentally tracked a break? Adjust time" takes out time typed as
+  "4:30" (4 hours 30 minutes) or "15" (minutes), and the earnings are worked out again.
+- **Claiming** stops the timer, shows Colossians 3:23, then asks for a witness: someone the member
+  messages, supports or is supported by, or goes to church with, or any .tru name. The claim waits under
+  the witness's 🤝 Witness requests. "✅ Approve & Release" mints the TRUtyu from the Mint (tx type
+  `proof_of_act`), less any TRUtyu owed from a reversed claim (`time_debts`), which comes out first; the
+  member is told "verified your Proof of Act for home repair — +2400 TRUtyu". "✗ Reject" mints nothing
+  and the member sees the witness's note. "🚩 Reject & report" also sends a time-fraud report to the review
+  team (`fraud_reports`). TRUcys are never minted by a claim: they only come from the Jubilee Supply
+  exchange.
+- **Admins** change weights under Admin → ⏱️ Job weights (`/admin/weights`): whole numbers from 1 to
+  100. Timers started afterwards earn the new weight, running ones keep theirs, and every change is kept
+  in `job_weight_log`.
+
 ## Terms, privacy and community guidelines
 
 - `/terms`, `/privacy` and `/guidelines` are public pages written in plain language, each with an
@@ -691,7 +721,7 @@ profiles, couple Connect and posts from the marriage); church pages (joining, ta
 roles, the church wallet and donations, live streams and services, deleting and recovery); business pages and storefronts (items in dollars and TRUcoin, escrow,
 disputes, dollar orders); testimonials with pins by plan, prayer requests and the Today row; the bottom bar, the Discover and Me hubs,
 search ranked by nearness, places on a built-in map and wallet addresses on the Chain;
-Connect messages, group chats, chatgroups, notices and reply rate; the wallet with sending (to .tru names or addresses), coin colors, the currency key, earned TRUgv deposits, statements, history, daily grants, TRUc withdrawals and deposits; buying TRUgac and the three membership plans (payments through a test provider until a card provider is connected); the Jubilee Supply's TRUtyu-to-TRUcys exchange and separate wallets with private keys; the peer Market with sell and buy orders, swaps, dollar trades and live prices; credits mode, the ID check and trading by state; boosts, paid views that pay verified viewers, ad checks, targeted campaigns and the Sabbath pause; the
+Connect messages, group chats, chatgroups, notices and reply rate; the wallet with sending (to .tru names or addresses), coin colors, the currency key, earned TRUgv deposits, statements, history, daily grants, TRUc withdrawals and deposits; buying TRUgac and the three membership plans (payments through a test provider until a card provider is connected); the Jubilee Supply's TRUtyu-to-TRUcys exchange and separate wallets with private keys; the peer Market with sell and buy orders, swaps, dollar trades and live prices; credits mode, the ID check and trading by state; boosts, paid views that pay verified viewers, ad checks, targeted campaigns and the Sabbath pause; ProjectPool timers, witnessed Proof of Act claims and job weights; the
 ledger, its nightly checks and its fingerprints on chain; the scheduled jobs.
 
 Next, roughly in spec order: groups (28), the word filter's blocking rules (23), connecting a card payment provider for TRUgac and plans (14), and the admin panel (25), which will give the TRUc price a screen.

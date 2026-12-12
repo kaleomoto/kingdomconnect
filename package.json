@@ -13,7 +13,7 @@
     "contracts:test": "node --test test/contracts.test.mjs",
     "chain:local": "hardhat node",
     "chain:deploy": "node scripts/deploy-contracts.mjs",
-    "test:unit": "node --test test/ledger.test.mjs test/match.test.mjs test/profiles.test.mjs test/messages.test.mjs test/share-links.test.mjs test/safety.test.mjs test/feed.test.mjs test/comments.test.mjs test/events.test.mjs test/marriages.test.mjs test/churches.test.mjs test/storefronts.test.mjs test/testimonials.test.mjs test/search.test.mjs test/wallet.test.mjs test/purchases.test.mjs test/legal.test.mjs test/jubilee.test.mjs test/market.test.mjs test/trading.test.mjs test/ads.test.mjs",
+    "test:unit": "node --test test/ledger.test.mjs test/match.test.mjs test/profiles.test.mjs test/messages.test.mjs test/share-links.test.mjs test/safety.test.mjs test/feed.test.mjs test/comments.test.mjs test/events.test.mjs test/marriages.test.mjs test/churches.test.mjs test/storefronts.test.mjs test/testimonials.test.mjs test/search.test.mjs test/wallet.test.mjs test/purchases.test.mjs test/legal.test.mjs test/jubilee.test.mjs test/market.test.mjs test/trading.test.mjs test/ads.test.mjs test/projectpool.test.mjs",
     "test:spec": "cucumber-js; node scripts/spec-report.mjs",
     "test": "npm run test:unit && npm run test:spec",
     "test:e2e": "node test/e2e.mjs",

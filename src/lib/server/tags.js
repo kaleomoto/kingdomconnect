@@ -64,7 +64,7 @@ export async function notificationsFor(db, meId, limit = 50) {
 	return rows.map((r) => ({
 		id: r.id, kind: r.kind, text: r.text, snippet: r.snippet, at: new Date(r.created_at).toISOString(), unread: !r.read_at,
 		actorName: r.actor_name ?? 'Someone', actorHandle: r.actor_handle,
-		href: r.kind === 'marriage' ? '/account/marriage' : r.kind === 'live' && r.actor_handle ? `/org/${r.actor_handle}` : r.kind === 'testimonial' ? `/u/${r.my_handle}?tab=testimonials` : r.kind === 'prayer' ? '/feed' : r.post_id ? `/p/${r.post_id}` : r.chat_id ? `/connect/${r.chat_id}` : '/feed'
+		href: r.kind === 'marriage' ? '/account/marriage' : r.kind === 'work' ? '/projectpool' : r.kind === 'live' && r.actor_handle ? `/org/${r.actor_handle}` : r.kind === 'testimonial' ? `/u/${r.my_handle}?tab=testimonials` : r.kind === 'prayer' ? '/feed' : r.post_id ? `/p/${r.post_id}` : r.chat_id ? `/connect/${r.chat_id}` : '/feed'
 	}));
 }
 export async function unreadCount(db, meId) {

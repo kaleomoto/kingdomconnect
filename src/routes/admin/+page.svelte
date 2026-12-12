@@ -9,6 +9,7 @@
 <a class="card row" href="/admin/churches"><span>⛪ Church claims and petitions</span><strong>{data.counts.churches}</strong></a>
 <a class="card row" href="/admin/disputes"><span>🛍️ Storefront disputes</span><strong>{data.counts.disputes}</strong></a>
 <a class="card row" href="/admin/ads"><span>📺 Ad checks</span><strong>{data.adChecks}</strong></a>
+<a class="card row" href="/admin/weights"><span>⏱️ Job weights</span><strong>{data.weightChanges}</strong></a>
 <a class="card row" href="/admin/trading"><span>⚖️ Trading by state</span><strong>{data.tradingStates}</strong></a>
 
 <style>
