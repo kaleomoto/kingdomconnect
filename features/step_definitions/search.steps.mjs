@@ -314,6 +314,8 @@ Then('I see the churches located in Montana', async function () {
 When('I search the Chain for {string}', async function (address) {
 	this.walletOf = await this.person('Marcus');
 	await this._db.query(`update accounts set wallet_address = 'k7q2m9x4p1z8w3n5r' where id = $1`, [this.walletOf.id]);
+	// The Chain is open only to members verified in a state where trading is on (file 17)
+	await this._db.query(`update accounts set id_verified = true, trading_open = true, id_country = 'US', id_region = 'MT' where id = $1`, [this.me.id]);
 	const page = await openAs(this, '/chain');
 	await page.getByLabel('Wallet address').fill(address);
 	await Promise.all([page.waitForURL(/\/chain\?q=/), page.getByRole('button', { name: 'Find' }).click()]);

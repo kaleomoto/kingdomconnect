@@ -372,9 +372,13 @@ Then(/^I pay (\d+) TRUcys and my order is for (\d+) TRUtyu$/, async function (pa
 
 Given("I haven't verified my ID", async function () {
 	await (await this.db()).query(`update accounts set id_verified = false, trading_open = false, id_country = null, id_region = null where id = $1`, [this.me.id]);
+	await openAs(this, '/wallet'); // the wallet's credits-mode card says what I can do (file 17)
+	this.acted = false;
 });
 Given('my verified ID is from Texas', async function () {
 	await (await this.db()).query(`update accounts set id_verified = true, trading_open = false, id_country = 'US', id_region = 'TX' where id = $1`, [this.me.id]);
+	await openAs(this, '/wallet');
+	this.acted = false;
 });
 When('I try to list, buy or place a buy order', async function () {
 	const marcus = await this.person('Marcus');
@@ -396,13 +400,8 @@ When('I try to list, buy or place a buy order', async function () {
 	assert.equal(new Set(messages).size, 1, 'every action gives the same reason');
 	assert.equal(await have(this, this.me, 'TRUT'), 100n);
 	assert.equal(await have(this, this.me, 'TRUG'), 100n);
-	// The Market itself says so too, and still shows prices and the book
+	// In credits mode the Market itself is replaced by a note that says so (file 17)
 	const page = await openAs(this, '/market?t=TRUT');
 	await page.locator('[data-trading-closed]').waitFor();
-	await page.getByRole('button', { name: '+ Sell order' }).click();
-	const sheet = page.getByRole('dialog');
-	await sheet.getByLabel(/Amount to sell/).fill('10');
-	await sheet.getByLabel(/Price per/).fill('1');
-	await sheet.getByRole('button', { name: 'Place sell order' }).click();
-	await sheet.locator('p.bad[role=alert]').waitFor();
+	assert.equal(await page.getByRole('button', { name: '+ Sell order' }).count(), 0, 'nothing can be placed from the Market');
 });

@@ -495,11 +495,37 @@ Gherkin file 16. Me → 📈 Market (`/market`).
   buy order rounds up (19 TRUtyu at 0.4 becomes 20 for 8 TRUcys).
 - **Credits mode.** Every Market action needs a verified ID from a place where trading is open, and
   says why not otherwise ("🔒 Trading isn't available until you verify your ID", or "… in Texas"). The
-  place comes from `accounts.id_country` and `id_region`, which ID verification (file 17) will fill in.
-  Prices and the book stay visible.
+  place comes from `accounts.id_country` and `id_region`, which the ID check (file 17) fills in. In
+  credits mode the Market page is replaced by a note on how trading opens.
 - Quantities are whole TRUgv, TRUtyu and TRUcys. Every money move is one ledger transaction
   (`market_trade`); orders and trades are in `market_orders` and `market_trades`
   (`src/lib/server/market.js`).
+
+## Credits mode and trading by state
+
+Gherkin file 17. Selling for dollars, the Market and the Chain are on only for members whose ID is
+verified and comes from a US state an admin has switched on. Everyone else is in **credits mode**: they
+can buy TRUgac (up to $2,000 a day), love, boost, give, send to members and earn TRUt, but nothing can
+be sold, cashed out or traded.
+
+- **The open states** are in `trading_states`; trading opens first in Montana and Hawaii. Admins switch
+  states on and off under Admin → ⚖️ Trading by state (`/admin/trading`). With none on, the screen says
+  "No states — everyone is in credits mode."
+- **Who can trade** is kept in `accounts.trading_open` and read with the session on every request. It
+  is worked out again when the member verifies their ID and when an admin switches their state, so a
+  screen that was open before a state closed is refused too ("🔒 Trading isn't available in Texas").
+- **Credits mode** shows on the wallet with what the member can do and why trading is closed (ID not
+  verified, "Trading isn't open in Texas yet", or "Trading isn't offered in Canada yet"). The Market and
+  the Chain are replaced by "Verify your ID to see the Market" or "The Chain isn't available in Texas
+  yet". The wallet's 🔏 Ledger proof card ("Verify ledger") works in credits mode too.
+- **The ID check** (Me → 🪪 Verify ID, `/account/verify`) asks for the legal name as on the ID, the
+  country and state, and "I'm 18 or older and this is the address on my ID". Members who moved choose
+  "Moved? Verify again". Only the result is kept: verified, legal name, country, state, when and which
+  provider (`accounts.id_*`). There is no ID number to keep: the check never asks for one.
+- **The form is a stand-in** for a licensed ID check like Stripe Identity or Persona, which scans the
+  ID and reads the state from it. No provider is connected yet; when one is, its result goes through
+  `recordProviderResult` (`src/lib/server/trading.js`), which takes the state from the document, never
+  from what the member typed.
 
 ## Terms, privacy and community guidelines
 
@@ -623,13 +649,13 @@ profiles, couple Connect and posts from the marriage); church pages (joining, ta
 roles, the church wallet and donations, live streams and services, deleting and recovery); business pages and storefronts (items in dollars and TRUcoin, escrow,
 disputes, dollar orders); testimonials with pins by plan, prayer requests and the Today row; the bottom bar, the Discover and Me hubs,
 search ranked by nearness, places on a built-in map and wallet addresses on the Chain;
-Connect messages, group chats, chatgroups, notices and reply rate; the wallet with sending (to .tru names or addresses), coin colors, the currency key, earned TRUgv deposits, statements, history, daily grants, TRUc withdrawals and deposits; buying TRUgac and the three membership plans (payments through a test provider until a card provider is connected); the Jubilee Supply's TRUtyu-to-TRUcys exchange and separate wallets with private keys; the peer Market with sell and buy orders, swaps, dollar trades and live prices; the
+Connect messages, group chats, chatgroups, notices and reply rate; the wallet with sending (to .tru names or addresses), coin colors, the currency key, earned TRUgv deposits, statements, history, daily grants, TRUc withdrawals and deposits; buying TRUgac and the three membership plans (payments through a test provider until a card provider is connected); the Jubilee Supply's TRUtyu-to-TRUcys exchange and separate wallets with private keys; the peer Market with sell and buy orders, swaps, dollar trades and live prices; credits mode, the ID check and trading by state; the
 ledger, its nightly checks and its fingerprints on chain; the scheduled jobs.
 
 Next, roughly in spec order: groups (28), the word filter's blocking rules (23), connecting a card payment provider for TRUgac and plans (14), and the admin panel (25), which will give the TRUc price a screen.
 
 Open decisions from the spec: whether TRUt becomes an open token; the review limit for large
-withdrawals; and how ID verification works (file 17). Decided: members pay the BNB network fee on
+withdrawals; and which licensed ID check provider replaces the stand-in form (file 17). Decided: members pay the BNB network fee on
 withdrawals, out of the TRUc they withdraw, and it goes to the Jubilee Supply.
 
 ## License

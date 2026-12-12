@@ -96,6 +96,7 @@ Then('no account is made', async function () {
 	assert.equal(rows.length, 0);
 });
 Then(/^they see "([^"]+)"$/, async function (text) {
+	if (!this.response && this._page) return this._page.getByText(text, { exact: false }).first().waitFor({ timeout: 5000 }); // on screen (file 17)
 	const body = await this.response.json();
 	assert.equal(body.type, 'failure');
 	assert.ok(body.data.includes(text), body.data);

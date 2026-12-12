@@ -7,6 +7,17 @@
 <svelte:head><title>Chain · Kingdom Connect</title></svelte:head>
 
 <h1>⛓ Chain</h1>
+{#if !data.access.on}
+	<div class="card closed" role="region" aria-label="Chain unavailable">
+		<div class="big" aria-hidden="true">🔒</div>
+		<h2>{data.access.reason === 'unverified' ? 'Verify your ID to see the Chain' : `The Chain isn't available in ${data.access.where} yet`}</h2>
+		<p class="muted">{data.access.message}</p>
+		<div class="acts">
+			<a class="btn" href={data.access.reason === 'unverified' ? '/account/verify' : '/account/verify?again'}>{data.access.reason === 'unverified' ? 'Verify ID' : 'Moved? Verify again'}</a>
+			<a class="btn secondary" href="/wallet">Go to my wallet</a>
+		</div>
+	</div>
+{:else}
 <form method="GET" class="card box" role="search">
 	<label class="field"><span>Wallet address</span>
 		<input name="q" value={data.q} placeholder="k7q2m9x4p1z8w3n5r or TRUg-k7q2m9x4p1z8w3n5r" autocomplete="off" spellcheck="false" />
@@ -38,6 +49,7 @@
 		<div class="card empty" data-no-results><strong>No matches</strong><p class="muted">No wallet has that address.</p></div>
 	{/if}
 {/if}
+{/if}
 
 <section class="card mine">
 	<h2>Your wallet</h2>
@@ -61,4 +73,9 @@
 	.mine { margin-top: 18px; }
 	.mine h2 { margin-top: 0; font-size: 1rem; }
 	.empty { text-align: center; }
+	.closed { text-align: center; padding: 28px 18px; }
+	.closed .big { font-size: 2.2rem; }
+	.closed h2 { font-size: 1.1rem; margin: 6px 0; }
+	.closed p { font-size: 0.86rem; line-height: 1.5; max-width: 440px; margin: 0 auto; }
+	.closed .acts { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 14px; }
 </style>

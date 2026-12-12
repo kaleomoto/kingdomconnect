@@ -1,6 +1,6 @@
 import { fail } from '@sveltejs/kit';
 import { env } from '#lib/server/env.js';
-import { balancesFor, historyFor, LedgerError } from '#lib/server/ledger.js';
+import { balancesFor, historyFor, verifyHashChain, LedgerError } from '#lib/server/ledger.js';
 import { send, moneyMessage, amountMessage, depositEarned, recentRecipients } from '#lib/server/money.js';
 import { blockedKeys } from '#lib/server/safety.js';
 import { baseAddress } from '#lib/server/search.js';
@@ -13,6 +13,7 @@ import {
 } from '#lib/server/jubilee.js';
 import { chainConfig, depositAddressFor, listWithdrawals } from '#lib/server/chain/bridge.js';
 import { quoteWithdrawal, confirmWithdrawal, priceText } from '#lib/server/chain/fees.js';
+import { accessView } from '#lib/server/trading.js';
 
 /** A fee quote as the page shows it (amounts as text) */
 const quoteView = (q) => ({
@@ -32,6 +33,8 @@ export async function load({ locals, url }) {
 	const supply = await trucSupply(locals.db);
 	return {
 		address, recents,
+		access: await accessView(locals.db, locals.user.id),
+		ledgerHead: await ledgerHead(locals.db),
 		truc: { minted: supply.minted.toString(), cap: supply.cap.toString(), left: supply.left.toString() },
 		wallets: await connectedWallets(locals.db, locals.user.id),
 		buy: {
@@ -234,5 +237,19 @@ export const actions = {
 			await sendAllHome(locals.db, { accountId: locals.user.id, coldId });
 			return { wallet: coldId, home: true };
 		});
+	},
+	// 🔏 Ledger proof: anyone can check that every entry is chained to the one before it. It works in
+	// credits mode too, because it proves the ledger, not a price.
+	verifyLedger: async ({ locals }) => {
+		const r = await verifyHashChain(locals.db);
+		return r.ok
+			? { action: 'proof', proof: `✅ All ${r.count.toLocaleString('en-US')} entries check out` }
+			: { action: 'proof', proof: `⚠ Entry #${r.seq} doesn't check out — its ${r.reason}.`, broken: true };
 	}
 };
+
+/** The newest ledger entry: its number and hash */
+async function ledgerHead(db) {
+	const r = (await db.query(`select seq::text, hash from ledger_tx order by seq desc limit 1`)).rows[0];
+	return r ? { seq: r.seq, hash: r.hash } : null;
+}

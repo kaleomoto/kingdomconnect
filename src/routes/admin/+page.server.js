@@ -1,10 +1,11 @@
 // 🛡 Kingdom Connect Admin: the queues that wait for review (the full panel comes with file 25)
 import { error } from '@sveltejs/kit';
 import { adminCountsFor } from '#lib/server/admin.js';
+import { openStates } from '#lib/server/trading.js';
 
 /** @type {import('./$types').PageServerLoad} */
 export async function load({ locals }) {
 	const counts = await adminCountsFor(locals.db, locals.user.id);
 	if (!counts) error(403, 'Only Kingdom Connect admins can see this page');
-	return { counts };
+	return { counts, tradingStates: (await openStates(locals.db)).length };
 }

@@ -94,7 +94,18 @@
 		<span class="open">OPEN 24/7</span>
 	</div>
 
-	{#if data.blocked}<p class="lock" role="note" data-trading-closed>{data.blocked}. You can still watch prices and the order book.</p>{/if}
+	{#if !data.access.on}
+		<div class="closed" role="region" aria-label="Market unavailable">
+			<div class="big" aria-hidden="true">🔒</div>
+			<h2>{data.access.reason === 'unverified' ? 'Verify your ID to see the Market' : `The Market isn't available in ${data.access.where} yet`}</h2>
+			<p>{data.access.message}</p>
+			{#if data.blocked}<p class="why" data-trading-closed>{data.blocked}</p>{/if}
+			<div class="acts">
+				<a class="go" href={data.access.reason === 'unverified' ? '/account/verify' : '/account/verify?again'}>{data.access.reason === 'unverified' ? 'Verify ID' : 'Moved? Verify again'}</a>
+				<a class="alt" href="/wallet">Go to my wallet</a>
+			</div>
+		</div>
+	{:else}
 	{#if msg}<p class="ok" role="status">{msg}</p>{/if}
 	{#if err && !sheet}<p class="bad" role="alert">{err}</p>{/if}
 
@@ -211,6 +222,7 @@
 			<div class="sale mono"><span style={`color:${COIN_COLORS[t].light}`}>{SYM[t]}</span><span data-have={t}>{num(data.have[t])} {UNIT[t]}</span><span class="dim">{usd(Number(data.have[t]) * Number(data.prices[t].px))} market value</span></div>
 		{/each}
 	</section>
+	{/if}
 </div>
 
 {#if sheet}
@@ -285,7 +297,6 @@
 	h1 { margin: 0; font-size: 1.2rem; }
 	.sub { font-size: 0.72rem; color: rgba(255, 255, 255, 0.5); font-weight: 700; }
 	.open { font-size: 0.62rem; font-weight: 900; letter-spacing: 1px; color: #4ade80; border: 1px solid #4ade8055; border-radius: 99px; padding: 3px 8px; }
-	.lock { background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.4); color: #fcd34d; border-radius: 12px; padding: 9px 12px; font-weight: 800; font-size: 0.82rem; }
 	.ok { background: rgba(45, 212, 191, 0.12); border: 1px solid rgba(45, 212, 191, 0.4); color: #5eead4; border-radius: 12px; padding: 9px 12px; font-weight: 800; font-size: 0.85rem; }
 	.bad { color: #fca5a5; font-weight: 800; font-size: 0.85rem; margin: 8px 0; }
 	.tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
@@ -345,4 +356,13 @@
 	.go { width: 100%; margin-top: 14px; padding: 12px; border: none; border-radius: 12px; cursor: pointer; background: linear-gradient(135deg, #059669, #10b981); color: #fff; font: 900 0.95rem var(--font); }
 	.go.sellgo { background: linear-gradient(135deg, #dc2626, #ef4444); }
 	.mono { font-family: 'Courier New', var(--mono); }
+	.closed { text-align: center; padding: 36px 18px; border-radius: 20px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.1); margin-top: 14px; }
+	.closed .big { font-size: 2.4rem; }
+	.closed h2 { font-size: 1.15rem; margin: 8px 0; }
+	.closed p { font-size: 0.86rem; line-height: 1.5; opacity: 0.85; max-width: 440px; margin: 0 auto 8px; }
+	.closed .why { font-weight: 800; opacity: 1; }
+	.closed .acts { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 14px; }
+	.closed .go, .closed .alt { padding: 9px 14px; border-radius: 12px; font-weight: 900; font-size: 0.85rem; text-decoration: none; }
+	.closed .go { background: linear-gradient(135deg, #8b5cf6, #6d28d9); color: #fff; }
+	.closed .alt { border: 1px solid rgba(255, 255, 255, 0.25); color: inherit; }
 </style>

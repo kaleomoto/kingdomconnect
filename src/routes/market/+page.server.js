@@ -7,6 +7,7 @@ import {
 	orderBook, placeBuy, placeSell, recentTrades, sellIntoBuy, tradingBlock
 } from '#lib/server/market.js';
 import { TRUTYS_PER_TRUTYU } from '#lib/units.js';
+import { accessView } from '#lib/server/trading.js';
 
 const pickToken = (t) => (MARKET_TOKENS.includes(t ?? '') ? t : 'TRUT');
 
@@ -17,6 +18,8 @@ export async function load({ locals, url }) {
 	return {
 		token,
 		blocked: await tradingBlock(locals.db, locals.user),
+		// In credits mode the Market is replaced by a note on how trading opens
+		access: await accessView(locals.db, locals.user.id),
 		prices: await marketPrices(locals.db),
 		book: await orderBook(locals.db, token, locals.user.id),
 		trades: await recentTrades(locals.db, token),

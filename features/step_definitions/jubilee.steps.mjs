@@ -348,6 +348,8 @@ When('a connected wallet sends or receives', async function () {
 Then('the chain shows a short address made from the wallet, never its private key', async function () {
 	assert.match(this.cold.address, /^[a-z0-9]{17}$/);
 	const marcus = await this.person('Marcus');
+	// The Chain is open only to members verified in a state where trading is on (file 17)
+	await this._db.query(`update accounts set id_verified = true, trading_open = true, id_country = 'US', id_region = 'MT' where id = $1`, [marcus.id]);
 	const page = await openAs(this, `/chain?q=TRUg-${this.cold.address}`, marcus);
 	await page.locator('[data-wallet-owner]').filter({ hasText: `Wallet ${this.cold.address}` }).waitFor();
 	assert.ok(!(await page.content()).includes(this.cold.key), 'the key is not on the page');

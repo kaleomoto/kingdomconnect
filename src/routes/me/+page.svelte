@@ -16,6 +16,7 @@
 	<a class="tile" href="/projectpool"><span>⏱️ ProjectPool</span><span class="muted">Hours for the community’s projects</span></a>
 	<a class="tile" href="/market"><span>📈 Market</span><span class="muted">Trade TRUtyu and TRUcys</span></a>
 	<a class="tile" href="/chain"><span>⛓ Chain</span><span class="muted">Look up any wallet address</span></a>
+	<a class="tile" href="/account/verify"><span>🪪 Verify ID</span><span class="muted">{data.user.idVerified ? (data.user.tradingOpen ? "Trading on" : "Credits mode · Moved? Verify again") : "Credits mode · Open trading where it’s allowed"}</span></a>
 	<a class="tile" href="/help"><span>Help & Support</span><span class="muted">Questions and contacting us</span></a>
 	{#if data.admin}
 		<a class="tile admin" href="/admin" data-admin-count={data.admin.total}>

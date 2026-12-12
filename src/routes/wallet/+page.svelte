@@ -125,13 +125,16 @@
 </figure>
 
 {#if credits}
-	<section class="card credits" data-credits-mode>
+	<section class="card credits" data-credits-mode={data.access.reason}>
 		<span class="lock" aria-hidden="true">🔒</span>
 		<div>
-			<strong>Credits mode · ID not verified</strong>
-			<p>You can love, boost, give, send to members and earn TRUt. Selling for dollars, the Market and the Chain open once you verify your ID, in states that allow it.</p>
+			<strong>Credits mode{data.access.reason === 'unverified' ? ' · ID not verified' : ` · ${data.access.where}`}</strong>
+			<p data-credits-message>{data.access.message}</p>
+			<a class="verify" href={data.access.reason === 'unverified' ? '/account/verify' : '/account/verify?again'}>{data.access.reason === 'unverified' ? 'Verify ID' : 'Moved? Verify again'}</a>
 		</div>
 	</section>
+{:else}
+	<p class="trading-on" role="status" aria-label="Trading access">✅ Trading on · ID verified in {data.access.where}</p>
 {/if}
 
 <div class="row-g">
@@ -238,6 +241,16 @@
 	{:else}
 		<p class="muted small">Keep savings apart from your everyday wallet: export a separate wallet protected by a private key and password, or connect one you already have. Only wallets you connect show here.</p>
 	{/each}
+</section>
+
+<section class="card proof" aria-labelledby="proof-h" data-ledger-proof>
+	<h2 id="proof-h" class="caps">🔏 Ledger proof</h2>
+	<p class="muted small">Every transaction is chained to the one before it, so anyone can check that no balance or history was changed.</p>
+	{#if data.ledgerHead}<p class="muted small mono">Ledger head #{Number(data.ledgerHead.seq).toLocaleString('en-US')} {data.ledgerHead.hash.slice(0, 10)}…</p>{/if}
+	<form method="POST" action="?/verifyLedger" use:enhance={() => async ({ update }) => update({ reset: false, invalidateAll: false })}>
+		<button class="btn secondary" disabled={!data.ledgerHead}>Verify ledger</button>
+		{#if form?.action === 'proof'}<span class="proof-result" class:bad={form.broken} role="status" data-proof-result={form.broken ? 'broken' : 'ok'}>{form.proof}</span>{/if}
+	</form>
 </section>
 
 <section class="card address" aria-labelledby="addr-h">
@@ -603,6 +616,11 @@
 	.credits { display: flex; gap: 12px; align-items: flex-start; }
 	.credits .lock { font-size: 1.3rem; }
 	.credits p { margin: 2px 0 0; font-size: 0.86rem; line-height: 1.45; }
+	.credits .verify { display: inline-block; margin-top: 8px; padding: 6px 12px; border-radius: 10px; background: var(--teal); color: #fff; font-weight: 900; font-size: 0.8rem; text-decoration: none; }
+	.trading-on { margin: 0 0 12px; padding: 8px 12px; border-radius: 12px; background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; font-weight: 800; font-size: 0.82rem; }
+	.proof form { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+	.proof-result { font-weight: 800; font-size: 0.84rem; color: #065f46; }
+	.proof-result.bad { color: #b91c1c; }
 
 	/* The coin cards */
 	.row-g { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 10px; margin-bottom: 8px; }
