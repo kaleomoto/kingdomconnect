@@ -1,7 +1,7 @@
 <!-- Terms of Service (file 27). Plain-language draft: a lawyer must review it before launch. -->
 <script>
 	import LegalPage from '#lib/components/LegalPage.svelte';
-	import { MIN_AGE, CONTACT_EMAIL } from '#lib/legal.js';
+	import { MIN_AGE, CONTACT_EMAIL, COMPANY, PARENT_COMPANY } from '#lib/legal.js';
 	const summary = [
 		`You must be at least ${MIN_AGE} to join. You need a parent’s or guardian’s permission to buy anything if you’re under 18.`,
 		'Be kind and honest, and follow the Community Guidelines. We can remove content and suspend accounts that don’t.',
@@ -13,7 +13,7 @@
 </script>
 
 <LegalPage title="Terms of Service" icon="📜" {summary}>
-	<p>Welcome to Kingdom Connect, a community where Christians meet, help each other, give and trade. These terms are the agreement between you and Kingdom Connect (“we”, “us”) when you use the app or website. Please read them. If you don’t agree, please don’t use Kingdom Connect.</p>
+	<p>Welcome to Kingdom Connect, a community where Christians meet, help each other, give and trade. These terms are the agreement between you and {COMPANY} (“Kingdom Connect”, “we”, “us”) when you use the app or website. {COMPANY} is a subsidiary of {PARENT_COMPANY}, the holding company that is building Kingdom Connect. Please read them. If you don’t agree, please don’t use Kingdom Connect.</p>
 
 	<h2>1. Joining</h2>
 	<ul>

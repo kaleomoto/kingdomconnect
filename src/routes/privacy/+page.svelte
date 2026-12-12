@@ -2,18 +2,18 @@
      review it before launch. Update it whenever the app starts collecting or sharing something new. -->
 <script>
 	import LegalPage from '#lib/components/LegalPage.svelte';
-	import { MIN_AGE, CONTACT_EMAIL } from '#lib/legal.js';
+	import { MIN_AGE, CONTACT_EMAIL, COMPANY, PARENT_COMPANY } from '#lib/legal.js';
 	const summary = [
 		'We collect what you give us (your account, profile, posts and messages) and what the app needs to run (your coins and how you use it).',
 		'Your profile, posts and wallet address are public to members. Your email, password and private messages are not.',
 		'We don’t sell your personal information, and we don’t use it for outside advertising.',
-		'We share it only with the services that run Kingdom Connect for us, or when the law requires it.',
+		'We share it only with our parent company and the services that run Kingdom Connect for us, or when the law requires it.',
 		'You can see, change or delete your information. Money records are kept as long as the law requires.'
 	];
 </script>
 
 <LegalPage title="Privacy Policy" icon="🔒" {summary}>
-	<p>Your trust matters to us. This policy explains what Kingdom Connect (“we”, “us”) collects, why, who can see it, and the choices you have.</p>
+	<p>Your trust matters to us. This policy explains what {COMPANY} (“Kingdom Connect”, “we”, “us”) collects, why, who can see it, and the choices you have. {COMPANY} is a subsidiary of {PARENT_COMPANY}, the holding company that is building Kingdom Connect. {COMPANY} is responsible for your information.</p>
 
 	<h2>1. What we collect</h2>
 	<h3>What you give us</h3>
@@ -59,6 +59,7 @@
 	<h2>4. Who we share it with</h2>
 	<p>We don’t sell your personal information, and we don’t share it for advertising. We share it only with:</p>
 	<ul>
+		<li><strong>Our parent company, {PARENT_COMPANY}</strong>, which is building Kingdom Connect with us. It may use your information only to build and run Kingdom Connect, and it follows this policy.</li>
 		<li><strong>Services that run Kingdom Connect for us:</strong> our hosting provider (Vercel), our database provider (Supabase) and our card payment provider. They may use your information only to provide their service to us.</li>
 		<li><strong>Google or Apple</strong>, only if you choose to sign in with them.</li>
 		<li><strong>BNB Smart Chain</strong>, only if you deposit or withdraw TRUc. Blockchains are public: the addresses and amounts can be seen by anyone, forever. The ledger fingerprints we post there don’t contain personal information.</li>

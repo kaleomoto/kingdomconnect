@@ -10,5 +10,8 @@ export const LEGAL_PAGES = [
 	{ href: '/privacy', title: 'Privacy Policy' },
 	{ href: '/guidelines', title: 'Community Guidelines' }
 ];
+/** Who runs Kingdom Connect: the operating company and the holding company building it */
+export const COMPANY = 'Kingdom Connect Inc.';
+export const PARENT_COMPANY = "AO's Fronteir Inc.";
 /** Where members write to us (the front page shows the same address) */
 export const CONTACT_EMAIL = 'info@kingdomconnectapp.io';

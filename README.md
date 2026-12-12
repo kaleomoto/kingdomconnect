@@ -456,8 +456,9 @@ ignored on Vercel.
   `src/lib/legal.js`. Raise `LEGAL_VERSION` whenever a page changes.
 - The Community Guidelines say that suggestive themes, and pictures of people in bikinis or underwear,
   are removed and could result in a temporary ban.
-- These are drafts. A lawyer must review them before launch, and they need the company's legal name
-  and address.
+- Kingdom Connect is run by Kingdom Connect Inc., a subsidiary of AO's Fronteir Inc., the holding company
+  building it (`COMPANY` and `PARENT_COMPANY` in `src/lib/legal.js`). Every page names both.
+- These are drafts. A lawyer must review them before launch, and they still need a mailing address.
 
 ## Sign in with Google and Apple
 

@@ -1,7 +1,7 @@
 <!-- Community Guidelines (file 27): a one-sheet of what's welcome, what's removed, and what happens -->
 <script>
 	import LegalPage from '#lib/components/LegalPage.svelte';
-	import { CONTACT_EMAIL } from '#lib/legal.js';
+	import { CONTACT_EMAIL, COMPANY, PARENT_COMPANY } from '#lib/legal.js';
 	const summary = [
 		'Love one another: be kind, even when you disagree.',
 		'Keep it modest: suggestive content, and pictures of people in bikinis or underwear, are removed and could result in a temporary ban.',
@@ -11,7 +11,7 @@
 </script>
 
 <LegalPage title="Community Guidelines" icon="🕊️" {summary}>
-	<p>Kingdom Connect is a family-friendly place for Christians to encourage each other, meet needs and give generously. These guidelines apply to everything: profiles, photos, posts, comments, messages, prayer requests, testimonials, events, projects, church and business pages, and storefront items.</p>
+	<p>Kingdom Connect is a family-friendly place for Christians to encourage each other, meet needs and give generously. It is run by {COMPANY}, a subsidiary of {PARENT_COMPANY}, and these guidelines are part of our <a href="/terms">Terms of Service</a>. These guidelines apply to everything: profiles, photos, posts, comments, messages, prayer requests, testimonials, events, projects, church and business pages, and storefront items.</p>
 	<p class="verse"><em>“Finally, brothers, whatever things are true, whatever things are honorable, whatever things are just, whatever things are pure, whatever things are lovely, whatever things are of good report; if there is any virtue, and if there is any praise, think about these things.”</em> — Philippians 4:8 (WEB)</p>
 
 	<h2 id="modest">👗 Keep it modest</h2>

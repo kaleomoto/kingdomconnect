@@ -2,7 +2,7 @@
      short summary box, then the page; links to the other two pages at the end (file 27) -->
 <script>
 	import { page } from '$app/state';
-	import { LEGAL_DATE, LEGAL_PAGES } from '#lib/legal.js';
+	import { LEGAL_DATE, LEGAL_PAGES, COMPANY, PARENT_COMPANY } from '#lib/legal.js';
 	let { title, icon, summary, children } = $props();
 </script>
 
@@ -12,6 +12,7 @@
 	<p class="eyebrow">Kingdom Connect</p>
 	<h1 id="legal-h"><span aria-hidden="true">{icon}</span> {title}</h1>
 	<p class="date">Last updated {LEGAL_DATE}</p>
+	<p class="who" data-operator>Kingdom Connect is run by <strong>{COMPANY}</strong>, a subsidiary of <strong>{PARENT_COMPANY}</strong>, the holding company building it.</p>
 
 	{#if summary}
 		<aside class="summary" aria-label="In short">
@@ -33,6 +34,7 @@
 	.legal { max-width: 680px; margin: 0 auto; line-height: 1.6; font-size: 0.97rem; }
 	.eyebrow { margin: 0; color: var(--teal-dk); font-weight: 900; font-size: 0.75rem; letter-spacing: 1.5px; text-transform: uppercase; }
 	h1 { margin: 2px 0 2px; font-size: 1.6rem; }
+	.who { margin: -10px 0 16px; font-size: 0.85rem; color: var(--text-md, inherit); }
 	.date { margin: 0 0 16px; color: var(--text-soft); font-weight: 700; font-size: 0.85rem; }
 	.summary { background: var(--teal-bg); border: 1px solid color-mix(in srgb, var(--teal) 40%, white); border-radius: 16px; padding: 14px 18px; margin-bottom: 22px; }
 	.legal .summary h2 { margin: 0 0 6px; font-size: 1rem; }
