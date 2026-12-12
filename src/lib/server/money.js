@@ -98,6 +98,10 @@ export async function depositEarned(db, { accountId, idempotencyKey = null }) {
 	const main = await ownerWalletId(db, 'person', accountId, 'main', 'TRUG');
 	const amount = BigInt((await db.query(`select amount from balances where wallet_id = $1`, [earned])).rows[0]?.amount ?? 0);
 	if (amount <= 0n) throw new LedgerError('nothing_earned', 'There are no earned TRUgv to deposit yet');
+	// While Ad checks review an account's viewing (file 18), its earnings stay where they are
+	if ((await db.query(`select 1 from ad_reviews where account_id = $1 and status = 'open'`, [accountId])).rows.length) {
+		throw new LedgerError('ad_review', '⏸ Deposits from Earned TRUgv are paused until the ad review is done');
+	}
 	await postTransaction(db, {
 		type: 'earned_deposit', actorId: accountId, memo: 'Earned TRUgv deposited', idempotencyKey,
 		entries: [{ walletId: earned, amount: -amount }, { walletId: main, amount }]

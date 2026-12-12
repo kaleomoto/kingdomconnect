@@ -24,8 +24,9 @@ const give = async (id, amount) => postTransaction(db, {
 const balance = async (walletId) => BigInt((await db.query(`select coalesce(sum(amount), 0)::text as n from ledger_entries where wallet_id = $1`, [walletId])).rows[0].n);
 const views = async (id) => (await db.query(`select count(*)::int as n from post_views where post_id = $1`, [id])).rows[0].n;
 
-before(async () => { db = await prepareDatabase(await openDatabase({ dataDir: 'memory' }), await readMigrations()); });
-after(() => db.close());
+// Boosts wait out the Sabbath (file 18), so these run on a Wednesday whatever today is
+before(async () => { globalThis.__kcSabbathNow = Date.UTC(2026, 11, 16, 12); db = await prepareDatabase(await openDatabase({ dataDir: 'memory' }), await readMigrations()); });
+after(() => { delete globalThis.__kcSabbathNow; db.close(); });
 
 const NOW = Date.parse('2026-06-01T00:00:00Z');
 const daysAgo = (d) => new Date(NOW - d * 86400000).toISOString();

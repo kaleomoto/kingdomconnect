@@ -196,3 +196,12 @@ export function nearnessTier(viewer, place) {
 	if (sameCountry) return 2;
 	return 3;
 }
+
+/** Where a member or page is on the map, from its saved city, region and country (or null) */
+export function pointFor({ city = null, region = null, country = null } = {}) {
+	const c = city ? findCity(city, region, country || null) : null;
+	if (c) return cityPoint(c);
+	if (country && region) return regionPoint(country, region);
+	if (!country && region) return regionPoint('US', region);
+	return country ? countryPoint(country) : null;
+}

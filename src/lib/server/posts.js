@@ -8,6 +8,8 @@ import { resolveTags, notifyTags } from './tags.js';
 import { checkEvent, checkProject, insertEvent, insertProject, detailsFor } from './events.js';
 import { photoUrl } from './profiles.js';
 import { couplePostName } from '../marriage.js';
+import { adsFor, spaceAds, rememberSlots, sabbathFor, SABBATH_BOOST } from './ads.js';
+import { nowMs } from './clock.js';
 
 export { POST_TYPES };
 export const LOVE_AMOUNTS = [1n, 5n, 10n, 25n];
@@ -76,6 +78,8 @@ export async function createPost(db, { actorId, as = null, couple = false, type 
 		if (typeof budget !== 'bigint' || budget <= 0n) throw new PostError('boost', 'Enter a boost budget above zero');
 		if (typeof bid !== 'bigint' || bid <= 0n) throw new PostError('boost', 'Enter how much to pay per view');
 		if (bid > budget) throw new PostError('boost', 'The price per view can’t be more than the budget');
+		if (bid > 10_000n) throw new PostError('boost', 'The most you can bid is 10,000 TRUgv per view');
+		if ((await sabbathFor(db, actorId)).active) throw new PostError('sabbath', SABBATH_BOOST);
 	}
 
 	const id = randomUUID();
@@ -94,7 +98,7 @@ export async function createPost(db, { actorId, as = null, couple = false, type 
 	// The budget leaves the author's wallet into the Ad Budget Escrow in the same step as the post is made
 	let post;
 	await postTransaction(db, {
-		type: 'boost', actorId, memo: '🚀 Boosted a post', ref: { type: 'post', id },
+		type: 'boost', actorId, memo: `👁 Boosted post · ${boost.bid.toLocaleString('en-US')} per view`, ref: { type: 'post', id },
 		entries: [
 			{ walletId: await ownerWalletId(db, author.type, author.id, 'main', 'TRUG'), amount: -boost.budget },
 			{ walletId: await systemWalletId(db, 'ad_budget_escrow', 'TRUG'), amount: boost.budget }
@@ -102,8 +106,8 @@ export async function createPost(db, { actorId, as = null, couple = false, type 
 		within: async (q, tx) => {
 			post = await insert(q);
 			await q.query(
-				`insert into post_boosts (post_id, payer_type, payer_id, budget, bid, ledger_tx) values ($1, $2, $3, $4, $5, $6)`,
-				[id, author.type, author.id, boost.budget.toString(), boost.bid.toString(), tx.id]);
+				`insert into post_boosts (post_id, payer_type, payer_id, budget, bid, ledger_tx, created_by) values ($1, $2, $3, $4, $5, $6, $7)`,
+				[id, author.type, author.id, boost.budget.toString(), boost.bid.toString(), tx.id, actorId]);
 		}
 	});
 	return post;
@@ -124,20 +128,27 @@ export async function deletePost(db, { postId, actorId }) {
 	if (!post) throw new PostError('missing', 'That post is gone');
 	if (!(await ownsPost(db, post, actorId))) throw new PostError('forbidden', 'You can only delete your own posts');
 	const hide = (q) => q.query(`update posts set deleted_at = now() where id = $1 and deleted_at is null`, [postId]);
-	const b = (await db.query(`select payer_type, payer_id, (budget - spent - refunded) as left from post_boosts where post_id = $1`, [postId])).rows[0];
-	const left = b ? BigInt(b.left) : 0n;
-	if (left <= 0n) return db.transaction(hide);
-	await postTransaction(db, {
-		type: 'boost_refund', actorId, memo: '↩ Boost refund — post deleted', ref: { type: 'post', id: postId },
-		entries: [
-			{ walletId: await systemWalletId(db, 'ad_budget_escrow', 'TRUG'), amount: -left },
-			{ walletId: await ownerWalletId(db, b.payer_type, b.payer_id, 'main', 'TRUG'), amount: left }
-		],
-		within: async (q) => {
-			await hide(q);
-			await q.query(`update post_boosts set refunded = refunded + $2 where post_id = $1`, [postId, left.toString()]);
-		}
-	});
+	// Every boost and campaign on it gives back what's left, to whoever paid
+	const funds = [
+		...(await db.query(`select 'post_boosts' as tbl, id, payer_type, payer_id, (budget - spent - refunded) as left from post_boosts where post_id = $1 and budget - spent - refunded > 0`, [postId])).rows,
+		...(await db.query(`select 'ad_campaigns' as tbl, id, payer_type, payer_id, (budget - spent - refunded) as left from ad_campaigns where post_id = $1 and status = 'active'`, [postId])).rows
+	];
+	if (!funds.length) return db.transaction(hide);
+	const escrow = await systemWalletId(db, 'ad_budget_escrow', 'TRUG');
+	for (const [i, f] of funds.entries()) {
+		const left = BigInt(f.left);
+		const done = async (q) => {
+			if (f.tbl === 'ad_campaigns') await q.query(`update ad_campaigns set refunded = refunded + $2, status = 'cancelled', closed_at = now() where id = $1`, [f.id, left.toString()]);
+			else await q.query(`update post_boosts set refunded = refunded + $2 where id = $1`, [f.id, left.toString()]);
+			if (i === funds.length - 1) await hide(q);
+		};
+		if (left <= 0n) { await db.transaction(done); continue; }
+		await postTransaction(db, {
+			type: 'boost_refund', actorId, memo: '↩ Boost refund — post deleted', ref: { type: 'post', id: postId },
+			entries: [{ walletId: escrow, amount: -left }, { walletId: await ownerWalletId(db, f.payer_type, f.payer_id, 'main', 'TRUG'), amount: left }],
+			within: done
+		});
+	}
 }
 
 /** The poster, or an admin of the page that posted it, marks a need fulfilled (or not) */
@@ -238,7 +249,7 @@ const SELECT = `
 	       (select coalesce(sum(l.amount), 0) from loves l where l.post_id = p.id and l.account_id = $1)::text as my_love,
 	       (select count(*) from post_views v where v.post_id = p.id)::int as views,
 	       exists (select 1 from post_photos ph where ph.post_id = p.id) as has_photo,
-	       b.bid::text as boost_bid, (b.budget - b.spent - b.refunded)::text as boost_left, b.budget::text as boost_budget,
+	       b.bid::text as boost_bid, b.left_total::text as boost_left, b.budget::text as boost_budget,
 	       (p.author_type <> 'person' and exists (select 1 from org_roles r where r.org_id = p.author_id and r.account_id = $1 and r.role = 'admin')) as i_admin,
 	       mg.id as marriage_id, mg.husband_id, mh.display_name as husband_name, mh.photo_version as husband_pv, hh.handle as husband_handle,
 	       mg.wife_id, mw.display_name as wife_name, mw.photo_version as wife_pv, hw.handle as wife_handle
@@ -246,7 +257,10 @@ const SELECT = `
 	left join accounts a on p.author_type = 'person' and a.id = p.author_id and a.deleted_at is null
 	left join organizations o on p.author_type <> 'person' and o.id = p.author_id and o.deleted_at is null
 	left join handles h on h.owner_type = p.author_type and h.owner_id = p.author_id
-	left join post_boosts b on b.post_id = p.id
+	left join lateral (
+		select max(bb.bid) filter (where bb.budget - bb.spent - bb.refunded > 0) as bid,
+		       sum(bb.budget - bb.spent - bb.refunded) as left_total, sum(bb.budget) as budget
+		from post_boosts bb where bb.post_id = p.id) b on true
 	left join marriages mg on mg.id = p.marriage_id and mg.status = 'linked'
 	left join accounts mh on mh.id = mg.husband_id and mh.deleted_at is null
 	left join accounts mw on mw.id = mg.wife_id and mw.deleted_at is null
@@ -371,13 +385,21 @@ export async function feed(db, { viewerId, tab = 'foryou', sort = null, filter =
 			posts = posts.map((p) => ({ ...p, match: matchReason(p, me, lists.get(`${p.authorType}:${p.authorId}`)) })).filter((p) => p.match);
 		}
 	}
+	// During the viewer's Sabbath, boosts give no extra placement and nothing is an ad (file 18)
+	const sabbath = await sabbathFor(db, viewerId, nowMs());
 	if (sort === 'top') {
 		const scores = await loveScores(db, posts.map((p) => p.id), now);
-		const scored = posts.map((p) => ({ p, s: topScore({ score: scores.get(p.id) ?? 0, boostBid: p._bid, boostLeft: p._left, type: p.type }) }));
+		const scored = posts.map((p) => ({ p, s: topScore({ score: scores.get(p.id) ?? 0, boostBid: sabbath.active ? 0n : p._bid, boostLeft: sabbath.active ? 0n : p._left, type: p.type }) }));
 		scored.sort((x, y) => y.s - x.s || (x.p.at < y.p.at ? 1 : -1));
 		posts = scored.map((x) => x.p);
 	}
-	return { tab, sort, filter, note, posts: await withComments(db, posts.slice(0, limit).map(strip), viewerId) };
+	posts = posts.slice(0, limit);
+	// Ads are spread out: at least 4 regular posts between two; those that don't fit go last and aren't paid
+	const ads = await adsFor(db, viewerId, posts, nowMs());
+	const spread = spaceAds(posts, (p) => ads.has(p.id));
+	posts = spread.posts.map((p) => (spread.spaced.has(p) ? { ...p, ad: ads.get(p.id) } : spread.unspaced.has(p) ? { ...p, adUnspaced: true } : p));
+	await rememberSlots(db, viewerId, posts.filter((p) => p.ad).map((p) => p.id), nowMs());
+	return { tab, sort, filter, note, sabbath: sabbath.active ? { end: new Date(sabbath.end).toISOString() } : null, posts: await withComments(db, posts.map(strip), viewerId) };
 }
 
 /**

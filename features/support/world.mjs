@@ -250,8 +250,12 @@ BeforeStep(async function ({ pickleStep }) {
 	}
 });
 
+/** The Sabbath rule (file 18) is checked at a Wednesday noon, UTC, unless a scenario moves it */
+export const WEEKDAY_NOON = Date.UTC(2026, 11, 16, 12);
 Before(function () {
 	fake.reset();
+	globalThis.__kcSabbathNow = WEEKDAY_NOON;
+	delete globalThis.__kcNow;
 });
 
 After(async function () {

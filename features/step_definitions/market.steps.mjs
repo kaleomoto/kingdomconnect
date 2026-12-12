@@ -309,6 +309,7 @@ Given('I have an open buy order', async function () {
 	assert.equal(await have(this, this.me, 'TRUG'), 800n);
 });
 When('I cancel it', async function () {
+	if (this.cancelIt) return this.cancelIt.call(this); // a boost (file 18)
 	const page = await openAs(this, '/market?t=TRUT');
 	await page.locator(`[data-order="${this.bid.orderId}"]`).getByRole('button', { name: 'Cancel buy order' }).click();
 	await waitForMessage(page);

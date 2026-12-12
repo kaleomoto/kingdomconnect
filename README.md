@@ -527,6 +527,48 @@ be sold, cashed out or traded.
   `recordProviderResult` (`src/lib/server/trading.js`), which takes the state from the document, never
   from what the member typed.
 
+## Boosts, paid views, campaigns and the Sabbath
+
+Gherkin file 18. Anyone can pay TRUgv to put a post in front of more people, and verified viewers share
+in what ads pay. The code is in `src/lib/server/ads.js`, with the page parts in
+`src/lib/components/BoostSheet.svelte`, `src/lib/ad-attention.js` and `/p/[id]/campaign`.
+
+- **A boost is a budget plus a bid per view.** The 👁 Boost button on a post opens the Boost window:
+  bids run from 1 to 10,000 TRUgv per view (anything else is clamped), the budget must cover at least
+  one view, and each TRUgv of bid costs $2 per 1,000 views. The budget goes into the Ad Budget Escrow
+  (`post_boosts`, history line "👁 Boosted post · 4 per view"). A post can carry several boosts; views
+  spend the highest bid first, and the message says where a new one runs ("· runs first (highest bid)",
+  "· runs after the 10/view boost", "· added to the 4/view boost"). Cancelling refunds what's left to
+  whoever paid, one bid or all of them; deleting the post refunds everything.
+- **Ranking** in Top: a boost with budget left lifts a post by the log of its bid, scaled from 0.5 to 1.5
+  by its loves, so a loved post gets up to 3 times the lift of an unloved one at the same bid.
+- **A paid view needs real attention:** 2 seconds in a row with at least half the post on screen (or,
+  for a tall post, half the screen filled) and the app in front. Scrolling away or switching apps
+  restarts the clock. The browser reports it to `POST /api/ads/view`; the server pays only for a post
+  the feed placed as an ad for that member in the last day, once per person per ad, never for their own
+  post or a page they run, and at most 60 paid views per person per hour.
+- **Every charge goes to the Jubilee Supply,** which pays ID-verified viewers 50% of it, rounded up,
+  into their Earned TRUgv (up to 10,000 a day). Unverified viewers earn nothing; the charge still goes to
+  the Jubilee Supply. Advertisers see charges "to the Jubilee Supply", never who viewed; the viewer's
+  history notes whose ad and which post. Earned TRUgv can't be sent or loved until it's deposited.
+- **Ads are spread out:** at least 4 regular posts between two ads, and never an ad first. Ads that
+  don't fit go at the end as ordinary posts, and views of them aren't charged.
+- **Ad checks** (`ad_reviews`) run after each paid view: more than 200 paid ads in a day, 20 in a row at
+  an almost identical pace, 50 in a day with no loves, comments, RSVPs or opened posts, or paid ads in 18
+  different hours. A case pauses the account's ad earnings and its deposits from Earned TRUgv, and
+  advertisers aren't charged for its views. Admins review cases under Admin → 📺 Ad checks
+  (`/admin/ads`): "Looks fine — resume earnings", or misuse, which returns everything it earned from ads
+  to the Jubilee Supply and turns ad earnings off for 30 days.
+- **Targeted campaigns** (`ad_campaigns`, from the Boost window's 🎯 link) pick cities members live in,
+  with member counts, and needs or offers members list; the audience is members in one of those cities
+  who list one of those needs or offers. Each person is charged for at most once per campaign, and a
+  campaign that includes the viewer pays before the post's boosts. When everyone is reached or the
+  budget runs out the campaign completes and refunds what's left; stopping it refunds too.
+- **The Sabbath:** from Friday's sundown to Saturday's sundown where the member lives, worked out from
+  their profile's place (`src/lib/sabbath.js`, an almanac sunset), nobody sees ads or boost lift, no
+  TRUgv is spent on views, campaigns wait, and new boosts say "🕯️ Happy Sabbath — boosts resume at
+  sundown". Members with no place on their profile use a point at 30° N, 0°.
+
 ## Terms, privacy and community guidelines
 
 - `/terms`, `/privacy` and `/guidelines` are public pages written in plain language, each with an
@@ -649,7 +691,7 @@ profiles, couple Connect and posts from the marriage); church pages (joining, ta
 roles, the church wallet and donations, live streams and services, deleting and recovery); business pages and storefronts (items in dollars and TRUcoin, escrow,
 disputes, dollar orders); testimonials with pins by plan, prayer requests and the Today row; the bottom bar, the Discover and Me hubs,
 search ranked by nearness, places on a built-in map and wallet addresses on the Chain;
-Connect messages, group chats, chatgroups, notices and reply rate; the wallet with sending (to .tru names or addresses), coin colors, the currency key, earned TRUgv deposits, statements, history, daily grants, TRUc withdrawals and deposits; buying TRUgac and the three membership plans (payments through a test provider until a card provider is connected); the Jubilee Supply's TRUtyu-to-TRUcys exchange and separate wallets with private keys; the peer Market with sell and buy orders, swaps, dollar trades and live prices; credits mode, the ID check and trading by state; the
+Connect messages, group chats, chatgroups, notices and reply rate; the wallet with sending (to .tru names or addresses), coin colors, the currency key, earned TRUgv deposits, statements, history, daily grants, TRUc withdrawals and deposits; buying TRUgac and the three membership plans (payments through a test provider until a card provider is connected); the Jubilee Supply's TRUtyu-to-TRUcys exchange and separate wallets with private keys; the peer Market with sell and buy orders, swaps, dollar trades and live prices; credits mode, the ID check and trading by state; boosts, paid views that pay verified viewers, ad checks, targeted campaigns and the Sabbath pause; the
 ledger, its nightly checks and its fingerprints on chain; the scheduled jobs.
 
 Next, roughly in spec order: groups (28), the word filter's blocking rules (23), connecting a card payment provider for TRUgac and plans (14), and the admin panel (25), which will give the TRUc price a screen.

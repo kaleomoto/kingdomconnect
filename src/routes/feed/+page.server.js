@@ -13,6 +13,7 @@ import { UNIT_TOKEN, GOING, RSVP_PUBLIC, RSVP_PRIVATE, backedMessage, pledgedMes
 import { PrayerError, prayFor, removePrayer, sharePrayer, todayRow } from '#lib/server/today.js';
 import { photoUrl } from '#lib/server/profiles.js';
 import { FULFILLED_NOTE, PHOTO_MAX, PHOTO_TOO_BIG, POST_DELETED } from '#lib/feed-rules.js';
+import { boostPost, cancelBoost, cancelCampaign } from '#lib/server/ads.js';
 
 /** @type {import('./$types').PageServerLoad} */
 export async function load({ locals, url }) {
@@ -40,7 +41,31 @@ const prayerAction = (name, fn) => async ({ request, locals }) => {
 	}
 };
 
+/** A boost or campaign action: money mistakes come back as the Boost window's message (file 18) */
+async function adAction(name, run) {
+	try {
+		return { action: name, message: (await run()).message };
+	} catch (e) {
+		if (e instanceof LedgerError) return fail(400, { action: name, error: e.code === 'insufficient_funds' ? '⚠ Not enough TRUgv' : e.message });
+		throw e;
+	}
+}
+
 export const actions = {
+	boost: async (event) => {
+		const f = await event.request.formData();
+		const payer = await spendingAs(event);
+		return adAction('boost', () => boostPost(event.locals.db, { actorId: event.locals.user.id, postId: String(f.get('postId') || ''), budget: String(f.get('budget') || ''), bid: String(f.get('bid') || ''), payer }));
+	},
+	cancelBoost: async ({ request, locals }) => {
+		const f = await request.formData();
+		const bid = String(f.get('bid') || '');
+		return adAction('cancelBoost', () => cancelBoost(locals.db, { actorId: locals.user.id, postId: String(f.get('postId') || ''), bid: /^\d+$/.test(bid) ? bid : null }));
+	},
+	cancelCampaign: async ({ request, locals }) => {
+		const f = await request.formData();
+		return adAction('cancelCampaign', () => cancelCampaign(locals.db, { actorId: locals.user.id, campaignId: String(f.get('campaignId') || '') }));
+	},
 	prayer: prayerAction('prayer', (locals, f) => sharePrayer(locals.db, { authorId: locals.user.id, text: String(f.get('text') || ''), anonymous: f.get('anonymous') === 'on' })),
 	pray: prayerAction('pray', (locals, f) => prayFor(locals.db, { actorId: locals.user.id, requestId: String(f.get('requestId') || '') })),
 	unpray: prayerAction('unpray', (locals, f) => removePrayer(locals.db, { actorId: locals.user.id, requestId: String(f.get('requestId') || '') })),

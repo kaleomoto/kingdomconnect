@@ -87,6 +87,7 @@ Then(/^I can pick (.+)$/, async function (list) {
 });
 
 Then('my history shows {string}', async function (text) {
+	if (!(await this._page.locator('[data-tx]').count())) await this._page.goto(new URL('/wallet', this._page.url()).href);
 	await this._page.locator('[data-tx]').filter({ hasText: text }).first().waitFor();
 });
 

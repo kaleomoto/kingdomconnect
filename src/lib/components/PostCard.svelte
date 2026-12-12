@@ -4,12 +4,14 @@
 	import Avatar from './Avatar.svelte';
 	import { TYPE_LABEL, TYPE_ICON } from '#lib/feed-rules.js';
 	import { watchView } from '#lib/views.js';
+	import { watchAd } from '#lib/ad-attention.js';
+	import BoostSheet from './BoostSheet.svelte';
 	import RichText from './RichText.svelte';
 	import Comments from './Comments.svelte';
 	import ShareSheet from './ShareSheet.svelte';
 	import EventDetails from './EventDetails.svelte';
 	import ProjectDetails from './ProjectDetails.svelte';
-	let { post, loveAmounts = ['1', '5', '10', '25'], action = '/feed?/love', actionBase = '/feed' } = $props();
+	let { post, loveAmounts = ['1', '5', '10', '25'], action = '/feed?/love', actionBase = '/feed', canBoost = true } = $props();
 	const ago = (iso) => {
 		const s = Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
 		if (s < 60) return 'just now';
@@ -23,14 +25,17 @@
 	let confirming = $state(false);
 	let el = $state();
 	let sharing = $state(false);
+	let boosting = $state(false);
 	let status = $state(null); // { text, kind } from this post's comments, gifts and shares
 	const say = (text, kind = 'ok') => { status = { text, kind }; };
 	// Others' posts count a view once they've been on screen; the poster's own looks never count
 	$effect(() => (el && !post.mine ? watchView(el, post.id) : undefined));
+	// An ad placed among regular posts is paid once it has had 2 seconds of attention (file 18)
+	$effect(() => (el && post.ad ? watchAd(el, post.id) : undefined));
 	const profileHref = $derived(post.authorHandle ? `/${post.authorType === 'person' ? 'u' : 'org'}/${post.authorHandle}` : null);
 </script>
 
-<article class="card post" data-post-id={post.id} data-post-type={post.type} bind:this={el}>
+<article class="card post" data-post-id={post.id} data-post-type={post.type} data-ad={post.ad ?? null} data-ad-unspaced={post.adUnspaced ? 'true' : null} bind:this={el}>
 	<header>
 		{#if post.couple}
 			{@const { husband, wife } = post.couple}
@@ -50,6 +55,7 @@
 		{/if}
 		<span class="meta">
 			{#if post.boosted}<span class="boosted" title="This post is boosted">🚀 Boosted</span>{/if}
+			{#if post.ad === 'campaign'}<span class="boosted" title="A targeted campaign reaches you with this post">🎯 Targeted</span>{/if}
 			<span class="muted">{ago(post.at)}</span>
 			{#if post.canDelete}
 				<button class="dots" aria-label="Post options" aria-expanded={menuOpen} onclick={() => { menuOpen = !menuOpen; confirming = false; }}>⋯</button>
@@ -107,11 +113,15 @@
 				{/each}
 			</form>
 		{/if}
+		{#if canBoost}<button type="button" class="share" onclick={() => (boosting = true)} aria-haspopup="dialog" data-boost-button>👁 {post.boosted ? 'Boosting' : 'Boost'}</button>{/if}
 		<button type="button" class="share" onclick={() => (sharing = true)} aria-haspopup="dialog">↗ Share</button>
 	</footer>
 	{#if status}<p class={status.kind === 'error' ? 'error' : 'ok'} role={status.kind === 'error' ? 'alert' : 'status'}>{status.text}</p>{/if}
 	<Comments {post} {actionBase} onstatus={say} />
 </article>
+{#if boosting}
+	<BoostSheet {post} {actionBase} onclose={() => (boosting = false)} ondone={(text) => { boosting = false; say(text); }} />
+{/if}
 {#if sharing}
 	<ShareSheet {post} onclose={() => (sharing = false)} ondone={(text) => { sharing = false; say(text); }} />
 {/if}
