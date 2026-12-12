@@ -19,10 +19,18 @@
 	{#if data.invalid}
 		<p class="card" role="alert">That isn’t a wallet address. An address is 17 letters and numbers, with or without TRUg-, TRUt- or TRUc- in front.</p>
 	{:else if data.found}
-		<a class="card hit" href={href(data.found)} data-wallet-owner={data.found.name}>
-			<span class="ic" aria-hidden="true">{data.found.type === 'person' ? '👤' : data.found.type === 'church' ? '⛪' : '🏢'}</span>
-			<span class="text"><strong>{data.found.name}</strong>{#if data.found.handle}<span class="muted">@{data.found.handle}.tru</span>{/if}</span>
-		</a>
+		{#if data.found.type === 'cold'}
+			<!-- A separate wallet (file 15) is known only by its address -->
+			<div class="card hit" data-wallet-owner={data.found.name}>
+				<span class="ic" aria-hidden="true">🔐</span>
+				<span class="text"><strong>{data.found.name}</strong><span class="muted">Separate wallet</span></span>
+			</div>
+		{:else}
+			<a class="card hit" href={href(data.found)} data-wallet-owner={data.found.name}>
+				<span class="ic" aria-hidden="true">{data.found.type === 'person' ? '👤' : data.found.type === 'church' ? '⛪' : '🏢'}</span>
+				<span class="text"><strong>{data.found.name}</strong>{#if data.found.handle}<span class="muted">@{data.found.handle}.tru</span>{/if}</span>
+			</a>
+		{/if}
 		<ul class="addrs">
 			{#each data.prefixes as [p, token]}<li><span class="muted">{token}</span> <code>{p}-{data.found.address}</code></li>{/each}
 		</ul>

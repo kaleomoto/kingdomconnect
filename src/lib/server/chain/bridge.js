@@ -238,8 +238,10 @@ export async function chainChecks(db, cfg) {
 	const custodyAddrs = [await (await signerFor(cfg, 'bridge')).getAddress(), ...(await db.query(`select address from deposit_addresses`)).rows.map((r) => r.address)];
 	let custody = 0n;
 	for (const a of custodyAddrs) custody += BigInt(await token.balanceOf(a));
+	// TRUcys minted by the Jubilee exchange (file 15) wait for the stewards to issue them on chain
+	const awaiting = BigInt((await db.query(`select coalesce(sum(trucys), 0)::text as n from jubilee_exchanges where chain_issued_at is null`)).rows[0].n);
 	return [
-		{ check: 'TRUc total supply on chain equals TRUc issued in the ledger', ok: supply === issued, detail: { supply: supply.toString(), issued: issued.toString() } },
+		{ check: 'TRUc total supply on chain equals TRUc issued in the ledger', ok: supply + awaiting === issued, detail: { supply: supply.toString(), issued: issued.toString(), awaitingChainIssue: awaiting.toString() } },
 		{ check: 'TRUc in custody equals total supply minus the Bridge wallet', ok: custody === supply - bridgeLedger, detail: { custody: custody.toString(), bridge: bridgeLedger.toString() } }
 	];
 }

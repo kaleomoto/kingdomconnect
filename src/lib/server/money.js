@@ -1,7 +1,7 @@
 // Everyday money moves built on the ledger: sending, daily grants and loves.
 import { textIsClean } from '../wordfilter.js';
 import { resolveHandle } from './accounts.js';
-import { LedgerError, canSpendFrom, ownerWalletId, postTransaction, systemWalletId } from './ledger.js';
+import { LedgerError, canSpendFrom, mainWalletId, ownerWalletId, postTransaction, systemWalletId } from './ledger.js';
 import { baseAddress, walletOwner } from './search.js';
 
 const PREFIX_TOKEN = { trug: 'TRUG', trut: 'TRUT', truc: 'TRUC' };
@@ -33,14 +33,16 @@ export async function send(db, { actorId, from = { type: 'person', id: actorId }
 	if (memo && !textIsClean(memo)) throw new LedgerError('filtered', "Please reword your note — Kingdom Connect doesn't allow profanity or slurs.");
 	const to = await resolveRecipient(db, toHandle, token);
 	if (!to) throw new LedgerError('no_recipient', baseAddress(toHandle) ? 'No wallet has that address' : `No one has the name @${String(toHandle).replace(/^@/, '').replace(/\.tru$/, '')}.tru`);
-	const fromWallet = await ownerWalletId(db, from.type, from.id, 'main', token);
-	const toWallet = await ownerWalletId(db, to.ownerType, to.ownerId, 'main', token);
+	const fromWallet = await mainWalletId(db, from.type, from.id, token);
+	const toWallet = await mainWalletId(db, to.ownerType, to.ownerId, token);
 	if (fromWallet === toWallet) throw new LedgerError('same_wallet', "That's the wallet you're sending from");
-	if (!(await canSpendFrom(db, actorId, fromWallet))) throw new LedgerError('forbidden', from.type === 'person' ? "You can't spend from that wallet" : orgOnly(from.type));
-	// A church or business wallet's history names who moved the money (files 09 and 10)
-	const by = from.type === 'person' ? '' : ` by ${await actorName(db, actorId)}`;
+	if (!(await canSpendFrom(db, actorId, fromWallet))) throw new LedgerError('forbidden', from.type === 'person' ? "You can't spend from that wallet" : from.type === 'cold' ? 'Connect this wallet with its private key and password first' : orgOnly(from.type));
+	// A church or business wallet's history names who moved the money (files 09 and 10); a cold wallet's
+	// doesn't, so it stays separate from its owner (file 15)
+	const plain = from.type === 'person' || from.type === 'cold';
+	const by = plain ? '' : ` by ${await actorName(db, actorId)}`;
 	return postTransaction(db, {
-		type: 'send', actorId, memo: from.type === 'person' ? memo : memo ? memo + by : `Sent to ${to.name}${by}`, idempotencyKey,
+		type: 'send', actorId, memo: plain ? memo : memo ? memo + by : `Sent to ${to.name}${by}`, idempotencyKey,
 		entries: [{ walletId: fromWallet, amount: -amount }, { walletId: toWallet, amount }]
 	});
 }

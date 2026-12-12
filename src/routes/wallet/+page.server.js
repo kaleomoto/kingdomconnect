@@ -8,6 +8,9 @@ import { CAPS, parseEntry, QUICK_USD, formatTrugac } from '#lib/units.js';
 import { paymentProvider, buyLimits, parseUsd, startPurchase, completePurchase, NO_PROVIDER } from '#lib/server/purchases.js';
 import { pledgesFor } from '#lib/server/events.js';
 import { pledgeNote } from '#lib/projects.js';
+import {
+	exchangeTrutyu, exchangeMessage, trucSupply, exportWallet, connectWallet, disconnectWallet, connectedWallets, fundWallet, sendAllHome
+} from '#lib/server/jubilee.js';
 import { chainConfig, depositAddressFor, listWithdrawals } from '#lib/server/chain/bridge.js';
 import { quoteWithdrawal, confirmWithdrawal, priceText } from '#lib/server/chain/fees.js';
 
@@ -26,8 +29,11 @@ export async function load({ locals, url }) {
 	const recents = (await recentRecipients(locals.db, locals.user.id)).filter((r) => !blocked.has(`${r.type}:${r.id}`));
 	const { wallet_address: address } = (await locals.db.query(`select wallet_address from accounts where id = $1`, [locals.user.id])).rows[0];
 	const limits = await buyLimits(locals.db, locals.user);
+	const supply = await trucSupply(locals.db);
 	return {
 		address, recents,
+		truc: { minted: supply.minted.toString(), cap: supply.cap.toString(), left: supply.left.toString() },
+		wallets: await connectedWallets(locals.db, locals.user.id),
 		buy: {
 			connected: !!paymentProvider(env), ...limits,
 			quick: QUICK_USD.filter((usd) => limits.dailyUsd == null || usd <= limits.dailyUsd),
@@ -87,17 +93,30 @@ async function adsToday(db, earnedWalletId) {
 /** Show a ?to= handle the way people type it: @name.tru */
 const toHandle = (h) => { const n = String(h || '').trim().replace(/^@/, '').replace(/\.tru$/, ''); return n ? `@${n}.tru` : ''; };
 const tokenWord = { TRUG: 'TRUgv', TRUT: 'TRUtyu', TRUC: 'TRUcys' };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Run a file-15 action; a LedgerError comes back as the sheet's message */
+async function tryLedger(action, values, fn) {
+	try {
+		return { action, ...(await fn()) };
+	} catch (e) {
+		if (e instanceof LedgerError) return fail(400, { action, ...values, error: e.message });
+		throw e;
+	}
+}
 
 /** @type {import('./$types').Actions} */
 export const actions = {
 	send: async ({ request, locals }) => {
 		const f = await request.formData();
 		const token = String(f.get('token') || 'TRUG');
-		const values = { to: String(f.get('to') || ''), token, amount: String(f.get('amount') || ''), memo: String(f.get('memo') || '') };
+		const values = { to: String(f.get('to') || ''), token, amount: String(f.get('amount') || ''), memo: String(f.get('memo') || ''), from: String(f.get('from') || '') };
 		const amount = parseEntry(token, values.amount);
 		if (!amount) return fail(400, { action: 'send', ...values, error: amountMessage(token) });
+		// File 15: "SEND FROM" can be a separate wallet I've connected; send() checks the connection
+		const from = UUID.test(values.from) ? { type: 'cold', id: values.from } : { type: 'person', id: locals.user.id };
 		try {
-			await send(locals.db, { actorId: locals.user.id, toHandle: values.to, token, amount, memo: values.memo || null, idempotencyKey: String(f.get('key') || '') || null });
+			await send(locals.db, { actorId: locals.user.id, from, toHandle: values.to, token, amount, memo: values.memo || null, idempotencyKey: String(f.get('key') || '') || null });
 		} catch (e) {
 			if (e instanceof LedgerError) return fail(400, { action: 'send', ...values, error: moneyMessage(e, token) });
 			throw e;
@@ -161,5 +180,59 @@ export const actions = {
 			if (e instanceof LedgerError) return fail(400, { action: 'withdraw', error: e.message });
 			throw e;
 		}
+	},
+	// File 15: send whole TRUtyu to the Jubilee Supply and get TRUcys minted, always in my personal wallet
+	exchange: async ({ request, locals }) => {
+		const f = await request.formData();
+		const trutyu = String(f.get('trutyu') || '').replace(/[,\s]/g, '');
+		if (!/^\d+$/.test(trutyu) || BigInt(trutyu) === 0n) return fail(400, { action: 'exchange', trutyu, error: 'Enter a whole number of TRUtyu' });
+		if (f.get('understand') !== 'yes') return fail(400, { action: 'exchange', trutyu, error: 'Tick the box to confirm your TRUtyu can’t be recovered' });
+		return tryLedger('exchange', { trutyu }, async () => {
+			const r = await exchangeTrutyu(locals.db, { accountId: locals.user.id, trutyu: BigInt(trutyu), idempotencyKey: String(f.get('key') || '') || null });
+			return { done: exchangeMessage(r), capped: r.capped };
+		});
+	},
+	// Make a separate wallet: the private key is shown once, in this response, and never stored
+	exportWallet: async ({ request, locals }) => {
+		const f = await request.formData();
+		return tryLedger('export', {}, async () => {
+			const w = await exportWallet(locals.db, { accountId: locals.user.id, password: String(f.get('password') || ''), confirm: String(f.get('confirm') || '') });
+			return { key: w.key, address: w.address };
+		});
+	},
+	connectWallet: async ({ request, locals }) => {
+		const f = await request.formData();
+		const key = String(f.get('key') || '');
+		return tryLedger('connect', { key }, async () => {
+			await connectWallet(locals.db, { accountId: locals.user.id, key, password: String(f.get('password') || '') });
+			return { connected: true };
+		});
+	},
+	disconnect: async ({ request, locals }) => {
+		const f = await request.formData();
+		const coldId = String(f.get('wallet') || '');
+		if (UUID.test(coldId)) await disconnectWallet(locals.db, { accountId: locals.user.id, coldId });
+		return { action: 'disconnect' };
+	},
+	fund: async ({ request, locals }) => {
+		const f = await request.formData();
+		const coldId = String(f.get('wallet') || '');
+		const token = String(f.get('token') || 'TRUG');
+		const values = { wallet: coldId, token, amount: String(f.get('amount') || '') };
+		const amount = parseEntry(token, values.amount);
+		if (!amount || !UUID.test(coldId)) return fail(400, { action: 'fund', ...values, error: amountMessage(token) });
+		return tryLedger('fund', values, async () => {
+			await fundWallet(locals.db, { accountId: locals.user.id, coldId, token, amount, idempotencyKey: String(f.get('key') || '') || null });
+			return { wallet: coldId, funded: `${values.amount} ${tokenWord[token]}` };
+		});
+	},
+	sendHome: async ({ request, locals }) => {
+		const f = await request.formData();
+		const coldId = String(f.get('wallet') || '');
+		if (!UUID.test(coldId)) return fail(400, { action: 'home', error: 'Pick a wallet' });
+		return tryLedger('home', { wallet: coldId }, async () => {
+			await sendAllHome(locals.db, { accountId: locals.user.id, coldId });
+			return { wallet: coldId, home: true };
+		});
 	}
 };

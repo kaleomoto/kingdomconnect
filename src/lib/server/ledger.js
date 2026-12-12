@@ -34,7 +34,8 @@ export const OWNER_WALLETS = {
 	person: [['main', 'TRUG'], ['main', 'TRUT'], ['main', 'TRUC'], ['earned', 'TRUG']],
 	church: [['main', 'TRUG'], ['main', 'TRUT'], ['main', 'TRUC']],
 	business: [['main', 'TRUG'], ['main', 'TRUT'], ['main', 'TRUC']],
-	group: [['main', 'TRUG'], ['main', 'TRUT'], ['main', 'TRUC']]
+	group: [['main', 'TRUG'], ['main', 'TRUT'], ['main', 'TRUC']],
+	cold: [['main', 'TRUG'], ['main', 'TRUT'], ['main', 'TRUC']] // separate wallets opened with a key and password (file 15)
 };
 
 async function insertWallet(q, ownerType, ownerId, kind, token) {
@@ -76,6 +77,19 @@ export async function ownerWalletId(q, ownerType, ownerId, kind, token) {
 	);
 	if (!rows.length) throw new LedgerError('no_wallet', `No ${kind} ${token} wallet for that ${ownerType}`);
 	return rows[0].id;
+}
+
+/**
+ * The wallet that holds an owner's coins of one token. A connected cold wallet that stands for a system
+ * wallet (the Jubilee Supply, file 15) uses the system wallet itself.
+ */
+export async function mainWalletId(q, ownerType, ownerId, token) {
+	if (ownerType === 'cold') {
+		const c = (await q.query(`select system_kind from cold_wallets where id = $1`, [ownerId])).rows[0];
+		if (!c) throw new LedgerError('no_wallet', 'That wallet was not found');
+		if (c.system_kind) return systemWalletId(q, c.system_kind, token);
+	}
+	return ownerWalletId(q, ownerType, ownerId, 'main', token);
 }
 
 /** The text each transaction's hash covers. It includes the previous hash, so each hash covers all history. */
@@ -217,7 +231,16 @@ export async function canSpendFrom(q, actorId, walletId) {
 		);
 		return rows.length > 0;
 	}
-	return false; // system wallets move only by their own rules, never by a person directly
+	// File 15: a cold wallet, or the Jubilee Supply, can be spent from by an account that connected it
+	// with its private key and password. The storefront escrow and the Mint never can.
+	if (w.owner_type === 'cold' || (w.owner_type === 'system' && w.kind === 'jubilee_supply')) {
+		const { rows } = await q.query(
+			`select 1 from cold_wallet_connections c join cold_wallets cw on cw.id = c.cold_wallet_id
+			 where c.account_id = $1 and ${w.owner_type === 'cold' ? 'cw.id = $2' : `cw.system_kind = 'jubilee_supply' and $2::uuid is null`}`,
+			[actorId, w.owner_type === 'cold' ? w.owner_id : null]);
+		return rows.length > 0;
+	}
+	return false; // other system wallets move only by their own rules, never by a person directly
 }
 
 /** Recent history for a set of wallets, newest first, with who was on the other side */
@@ -231,8 +254,9 @@ export async function historyFor(db, walletIds, limit = 50) {
 	if (!mine.length) return [];
 	const seqs = [...new Set(mine.map((r) => String(r.tx_seq)))];
 	const others = (await db.query(
-		`select e.tx_seq, e.amount, w.owner_type, w.owner_id, w.kind, h.handle, a.display_name, o.name as org_name
+		`select e.tx_seq, e.amount, w.owner_type, w.owner_id, w.kind, h.handle, a.display_name, o.name as org_name, cw.address as cold_address
 		 from ledger_entries e join wallets w on w.id = e.wallet_id
+		 left join cold_wallets cw on w.owner_type = 'cold' and cw.id = w.owner_id
 		 left join handles h on h.owner_type = w.owner_type and h.owner_id = w.owner_id
 		 left join accounts a on w.owner_type = 'person' and a.id = w.owner_id
 		 left join organizations o on w.owner_type in ('church', 'business') and o.id = w.owner_id
@@ -243,7 +267,8 @@ export async function historyFor(db, walletIds, limit = 50) {
 		const amt = BigInt(r.amount);
 		const same = (o) => String(o.tx_seq) === String(r.tx_seq);
 		const other = others.find((o) => same(o) && (BigInt(o.amount) < 0n) !== (amt < 0n)) || others.find(same);
-		const name = !other ? '' : other.owner_type === 'system' ? SYSTEM_WALLET_LABEL[other.kind] : other.display_name || other.org_name || '';
+		// A cold wallet is known only by its address (file 15)
+		const name = !other ? '' : other.owner_type === 'system' ? SYSTEM_WALLET_LABEL[other.kind] : other.owner_type === 'cold' ? `Wallet ${other.cold_address}` : other.display_name || other.org_name || '';
 		return {
 			seq: String(r.tx_seq), txId: r.tx_id, type: r.type, memo: r.memo, token: r.token,
 			amount: String(r.amount), at: new Date(r.created_at).toISOString(),

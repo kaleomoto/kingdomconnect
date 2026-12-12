@@ -445,6 +445,34 @@ yet**, so on Vercel the Buy and Subscribe buttons say payments aren't connected.
 spec, `PAYMENTS_TEST_MODE=true` turns on a test provider that confirms at once with no card. It is
 ignored on Vercel.
 
+## The Jubilee Supply exchange and separate wallets
+
+Gherkin file 15. Both live on the wallet page.
+
+- **Exchange** (🏦 Exchange on the TRUt card): whole TRUtyu go to the Jubilee Supply and the same number
+  of TRUcys is minted to the member, always in their personal wallet, whatever the header's paying-as
+  picker says. The sheet shows the TRUc supply against the 21 million TRUc cap. Near the cap only what's
+  left is minted (and only that much TRUtyu is taken); at the cap the exchange is closed. The member
+  ticks a box agreeing the TRUtyu can't be recovered.
+- **TRUc on chain.** TRUc on the ledger must match TRUc on BNB Smart Chain, so every exchange is written
+  to `jubilee_exchanges` and waits until the stewards issue the same TRUcys on chain into custody. The
+  nightly chain check counts the TRUcys still waiting, so it doesn't flag them. `npm run admin --
+  jubilee-waiting` shows how much is waiting; after issuing it on chain, `npm run admin -- jubilee-issued`
+  marks it issued.
+- **Separate wallets.** Export Wallet makes a new, empty wallet with its own TRUg, TRUt and TRUc and a
+  64-character private key (letters and digits, case matters), shown once. The member sets a password
+  (at least 6 characters). Only the key's SHA-256 and the password's scrypt hash are stored, so a lost
+  key or password can't be recovered. Exporting doesn't connect the wallet: Connect Wallet takes the key
+  and password, on any account. Connected wallets are listed with their own balances, and can be funded
+  from My Wallet, chosen under "SEND FROM" in the Send window, emptied into My Wallet or disconnected.
+  Unconnected wallets never appear, and sending from one is refused.
+- **On the Chain** a separate wallet shows only as "Wallet" and its 17-character address; who owns it
+  isn't shown, and a send from it doesn't name its owner.
+- **The Jubilee Supply** can be connected the same way, with a key the operators create:
+  `WALLET_PASSWORD=… npm run admin -- jubilee-key` prints a new key once (and replaces any earlier one).
+  Until a steward connects it, nobody can send from it. The storefront escrow can never be connected or
+  exported.
+
 ## Terms, privacy and community guidelines
 
 - `/terms`, `/privacy` and `/guidelines` are public pages written in plain language, each with an
@@ -567,11 +595,10 @@ profiles, couple Connect and posts from the marriage); church pages (joining, ta
 roles, the church wallet and donations, live streams and services, deleting and recovery); business pages and storefronts (items in dollars and TRUcoin, escrow,
 disputes, dollar orders); testimonials with pins by plan, prayer requests and the Today row; the bottom bar, the Discover and Me hubs,
 search ranked by nearness, places on a built-in map and wallet addresses on the Chain;
-Connect messages, group chats, chatgroups, notices and reply rate; the wallet with sending (to .tru names or addresses), coin colors, the currency key, earned TRUgv deposits, statements, history, daily grants, TRUc withdrawals and deposits; buying TRUgac and the three membership plans (payments through a test provider until a card provider is connected); the
+Connect messages, group chats, chatgroups, notices and reply rate; the wallet with sending (to .tru names or addresses), coin colors, the currency key, earned TRUgv deposits, statements, history, daily grants, TRUc withdrawals and deposits; buying TRUgac and the three membership plans (payments through a test provider until a card provider is connected); the Jubilee Supply's TRUtyu-to-TRUcys exchange and separate wallets with private keys; the
 ledger, its nightly checks and its fingerprints on chain; the scheduled jobs.
 
-Next, roughly in spec order: groups (28), the word filter's blocking rules (23), the Jubilee Supply's
-account connection and exchange (15), connecting a card payment provider for TRUgac and plans (14), and the admin panel (25), which will give the TRUc price a screen.
+Next, roughly in spec order: groups (28), the word filter's blocking rules (23), connecting a card payment provider for TRUgac and plans (14), and the admin panel (25), which will give the TRUc price a screen.
 
 Open decisions from the spec: whether TRUt becomes an open token; the review limit for large
 withdrawals; and how ID verification works (file 17). Decided: members pay the BNB network fee on

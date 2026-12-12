@@ -42,6 +42,45 @@
 	const overLimit = $derived(data.buy.leftUsd != null && buyUsd > data.buy.leftUsd + 1e-9);
 	const bought = $derived(form?.action === 'buy' && form?.bought ? form.bought : null);
 
+	// ── The Jubilee Supply exchange (file 15): whole TRUtyu in, TRUcys minted one for one ──
+	let exOpen = $state(untrack(() => form?.action === 'exchange' && !!form?.error));
+	let exAmt = $state(untrack(() => form?.trutyu ?? ''));
+	let exSure = $state(false);
+	let exBusy = $state(false);
+	let exKey = $state(key());
+	const exN = $derived.by(() => { const v = String(exAmt).replace(/[,\s]/g, ''); return /^\d+$/.test(v) ? BigInt(v) : 0n; });
+	const myTrutyu = $derived(BigInt(data.balances.TRUT) / 1_000_000n);
+	const exLeft = $derived(BigInt(data.truc.left));
+	const exShort = $derived(exN > myTrutyu);
+	const exFull = $derived(exLeft === 0n);
+	const exOver = $derived(!exFull && exN > exLeft);
+	const exMint = $derived(exN < exLeft ? exN : exLeft);
+	const exDone = $derived(form?.action === 'exchange' && form?.done ? form.done : null);
+	const trucPct = $derived(Number((BigInt(data.truc.minted) * 100_000_000n) / BigInt(data.truc.cap)) / 1_000_000);
+
+	// ── Separate wallets (file 15): export a new one, connect one with its key, fund it, send from it ──
+	let exportOpen = $state(untrack(() => form?.action === 'export'));
+	let exportStep = $state(untrack(() => (form?.action === 'export' ? 'password' : 'intro')));
+	let connectOpen = $state(untrack(() => form?.action === 'connect'));
+	let fundFor = $state(untrack(() => (form?.action === 'fund' && form?.error ? form.wallet : null)));
+	let fundToken = $state(untrack(() => (form?.action === 'fund' ? form.token : 'TRUG')));
+	let fundAmt = $state('');
+	let fundKey = $state(key());
+	let copied = $state(false);
+	let sendFrom = $state(untrack(() => form?.from ?? ''));
+	const fromWallet = $derived(data.wallets.find((w) => w.id === sendFrom) ?? null);
+	const exported = $derived(form?.action === 'export' && form?.key ? form : null);
+	/** What's typed in the Fund form, in the token's smallest unit (TRUtyu typed, TRUtys counted) */
+	const fundUnits = $derived.by(() => {
+		const v = String(fundAmt).replace(/[,\s]/g, '');
+		if (!/^\d+(\.\d+)?$/.test(v)) return 0n;
+		if (fundToken !== 'TRUT') return /^\d+$/.test(v) ? BigInt(v) : 0n;
+		const [w, d = ''] = v.split('.');
+		return d.length > 6 ? 0n : BigInt(w) * 1_000_000n + BigInt(d.padEnd(6, '0'));
+	});
+	const fundShort = $derived(fundUnits > BigInt(data.balances[fundToken]));
+	const copyKey = async (k) => { try { await navigator.clipboard.writeText(k); copied = true; } catch { copied = false; } };
+
 	// ── Figures ──
 	const credits = $derived(!data.user.idVerified || !data.user.tradingOpen);
 	const earnedPct = $derived(Math.min(100, Number((BigInt(data.adsToday.today) * 1000n) / AD_EARN_DAILY_TRUGV) / 10));
@@ -53,8 +92,8 @@
 	const pctText = (p) => (p < 0.000001 ? '< 0.000001' : p.toFixed(6));
 	const note = (h) => (h.memo && !['Daily grant', 'Genesis'].includes(h.memo) && !h.memo.startsWith('Daily grants') && h.memo !== txTitle(h) ? h.memo : '');
 	const when = (iso) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-	const ICON = { send: '↗', love: '♥', daily_grant: '🎁', earned_deposit: '📺', ad_earnings: '📺', project_backing: '🚀', pledge: '🚀', deposit: '⬇', withdrawal: '⬆', withdrawal_return: '↩', org_withdrawal: '⬆' };
-	const SYSTEM_TX = ['daily_grant', 'genesis', 'ad_earnings', 'earned_deposit', 'test_setup'];
+	const ICON = { jubilee_exchange: '🔄', send: '↗', love: '♥', daily_grant: '🎁', earned_deposit: '📺', ad_earnings: '📺', project_backing: '🚀', pledge: '🚀', deposit: '⬇', withdrawal: '⬆', withdrawal_return: '↩', org_withdrawal: '⬆' };
+	const SYSTEM_TX = ['daily_grant', 'genesis', 'ad_earnings', 'earned_deposit', 'test_setup', 'jubilee_exchange'];
 	const icon = (h) => (h.type === 'send' && BigInt(h.amount) > 0n ? '↘' : ICON[h.type] || '•');
 	const grantTitle = (h) => (h.type === 'daily_grant' ? `${{ free: 'Kingdom Free', basic: 'Kingdom Pro', pro: 'Kingdom Pro+' }[data.user.plan] || 'Kingdom'} — ${h.memo?.startsWith('Daily grants') ? h.memo.toLowerCase() : 'daily grant'}` : txTitle(h));
 </script>
@@ -134,7 +173,10 @@
 		<div class="wtitle">{@render coin('TRUT', 14)}<span class="wl">TRUt WALLET</span></div>
 		<div class="mid"><span data-coin-amount>{formatCoin(data.balances.TRUT)}</span> <span class="unit">TRUt</span></div>
 		<div class="tiny">{formatTrutyu(data.balances.TRUT)} TRUtyu</div>
-		<button type="button" class="wbtn cyan" aria-label="Send TRUt" onclick={() => openSend('TRUT')}>Send</button>
+		<div class="tacts">
+			<button type="button" class="wbtn cyan" aria-label="Send TRUt" onclick={() => openSend('TRUT')}>Send</button>
+			<button type="button" class="wbtn exch" onclick={() => { exAmt = ''; exSure = false; exOpen = true; }}>🏦 Exchange</button>
+		</div>
 	</section>
 	<section class="wcard truc" data-bal="TRUC" data-entry={formatEntry('TRUC', data.balances.TRUC)} data-coin-color={COIN_COLORS.TRUC.name} aria-label="TRUc wallet">
 		<div class="wtitle">{@render coin('TRUC', 14)}<span class="wl">TRUc WALLET</span></div>
@@ -144,6 +186,59 @@
 		<button type="button" class="wbtn yellow" aria-label="Send TRUc" onclick={() => openSend('TRUC')}>Send</button>
 	</section>
 </div>
+
+{#if exDone}<p class="toast" class:warn={form?.capped} role="status">{exDone}</p>{/if}
+
+<section class="card cold" aria-labelledby="cold-h" data-connected-wallets>
+	<div class="cold-head">
+		<h2 id="cold-h" class="caps">Connected Wallets</h2>
+		<div class="cold-btns">
+			<button type="button" class="cbtn" onclick={() => (connectOpen = true)}>🔗 Connect Wallet</button>
+			<button type="button" class="cbtn dark" onclick={() => { exportStep = 'intro'; exportOpen = true; }}>Export Wallet</button>
+		</div>
+	</div>
+	{#each data.wallets as w (w.id)}
+		<article class="cw" aria-label={w.name} data-cold={w.address}>
+			<div class="cw-top">
+				<span aria-hidden="true">🔐</span><strong>{w.name}</strong><span class="live">● Live</span>
+				<span class="mono cw-addr" title="Wallet address">{w.address}</span>
+			</div>
+			<dl class="cw-bal">
+				<div><dt>TRUgv</dt><dd data-cold-bal="TRUG">{groupDigits(BigInt(w.balances.TRUG))}</dd></div>
+				<div><dt>TRUtyu</dt><dd data-cold-bal="TRUT">{formatTrutyu(w.balances.TRUT)}</dd></div>
+				<div><dt>TRUcys</dt><dd data-cold-bal="TRUC">{groupDigits(BigInt(w.balances.TRUC))}</dd></div>
+			</dl>
+			<div class="cw-acts">
+				<button type="button" class="cbtn" aria-expanded={fundFor === w.id} onclick={() => { fundFor = fundFor === w.id ? null : w.id; fundAmt = ''; }}>Fund</button>
+				<button type="button" class="cbtn" onclick={() => { sendFrom = w.id; sendOpen = true; }}>Send</button>
+				<form method="POST" action="?/sendHome" use:enhance><input type="hidden" name="wallet" value={w.id} /><button class="cbtn">Send all to My Wallet</button></form>
+				<form method="POST" action="?/disconnect" use:enhance={() => async ({ update }) => { if (sendFrom === w.id) sendFrom = ''; await update(); }}><input type="hidden" name="wallet" value={w.id} /><button class="cbtn quiet">Disconnect</button></form>
+			</div>
+			{#if fundFor === w.id}
+				<form class="fund" method="POST" action="?/fund" aria-label={`Fund ${w.name}`} use:enhance={() => async ({ result, update }) => { await update(); if (result.type === 'success') { fundFor = null; fundKey = key(); } }}>
+					<h3>Fund {w.name}</h3>
+					<input type="hidden" name="wallet" value={w.id} />
+					<input type="hidden" name="key" value={fundKey} />
+					<input type="hidden" name="token" value={fundToken} />
+					<span class="label">Currency</span>
+					<div class="chips" role="radiogroup" aria-label="Currency">
+						{#each tokenOpts as [k, l]}<button type="button" role="radio" class="chip" aria-checked={fundToken === k} onclick={() => (fundToken = k)}>{l}</button>{/each}
+					</div>
+					<label class="label" for={`fund-${w.id}`}>Amount ({tokenOpts.find((t) => t[0] === fundToken)[1]}) from My Wallet</label>
+					<input id={`fund-${w.id}`} name="amount" inputmode={fundToken === 'TRUT' ? 'decimal' : 'numeric'} bind:value={fundAmt} required />
+					{#if fundShort}<p class="error" role="alert">Insufficient balance in main wallet</p>{/if}
+					{#if form?.action === 'fund' && form?.error && form.wallet === w.id}<p class="error" role="alert">⚠ {form.error}</p>{/if}
+					<button class="btn block" disabled={fundShort || fundUnits === 0n}>Fund {w.name}</button>
+				</form>
+			{/if}
+			{#if form?.action === 'fund' && form?.funded && form.wallet === w.id}<p class="ok" role="status">✓ Moved {form.funded} into {w.name}</p>{/if}
+			{#if form?.action === 'home' && form?.home && form.wallet === w.id}<p class="ok" role="status">✓ Moved everything to My Wallet</p>{/if}
+			{#if form?.action === 'home' && form?.error && form.wallet === w.id}<p class="error" role="alert">⚠ {form.error}</p>{/if}
+		</article>
+	{:else}
+		<p class="muted small">Keep savings apart from your everyday wallet: export a separate wallet protected by a private key and password, or connect one you already have. Only wallets you connect show here.</p>
+	{/each}
+</section>
 
 <section class="card address" aria-labelledby="addr-h">
 	<h2 id="addr-h" class="caps">Your wallet address</h2>
@@ -263,7 +358,15 @@
 				<h2 id="send-h"><span aria-hidden="true">↗</span> Send {TOKEN_NAME[token]}</h2>
 				<button type="button" class="x" aria-label="Close" onclick={() => (sendOpen = false)}>×</button>
 			</div>
-			<p class="from">Paying from <strong>My Wallet</strong></p>
+			<span class="cap">Send from</span>
+			<div class="fromchips" role="radiogroup" aria-label="Send from">
+				<button type="button" class="u" role="radio" style="--c:#5eead4" aria-checked={!fromWallet} onclick={() => (sendFrom = '')}>My Wallet</button>
+				{#each data.wallets as w (w.id)}
+					<button type="button" class="u" role="radio" style="--c:#5eead4" aria-checked={fromWallet?.id === w.id} onclick={() => (sendFrom = w.id)}>🔐 {w.name}</button>
+				{/each}
+			</div>
+			<input type="hidden" name="from" value={fromWallet?.id ?? ''} />
+			<p class="from">Paying from <strong>{fromWallet ? fromWallet.name : 'My Wallet'}</strong></p>
 			<input type="hidden" name="key" value={sendKey} />
 			<label class="cap" for="to">To</label>
 			<input id="to" name="to" class="din" bind:value={to} placeholder="Search name, @username.tru, or wallet address" required autocomplete="off" />
@@ -334,7 +437,148 @@
 	</div>
 {/if}
 
+{#if exOpen}
+	<div class="scrim" role="presentation" onclick={() => (exOpen = false)}></div>
+	<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ex-h" tabindex="-1" onkeydown={(e) => e.key === 'Escape' && (exOpen = false)}>
+		<form method="POST" action="?/exchange" aria-labelledby="ex-h" use:enhance={() => { exBusy = true; return async ({ result, update }) => { await update(); if (result.type === 'success') { exOpen = false; exKey = key(); } exBusy = false; }; }}>
+			<div class="sh-head">
+				<h2 id="ex-h">🏦 Convert TRUtyu → TRUcys</h2>
+				<button type="button" class="x" aria-label="Close" onclick={() => (exOpen = false)}>×</button>
+			</div>
+			<div class="jpanel">
+				<strong>Jubilee Supply Wallet</strong>
+				<p>Your TRUtyu goes to the Jubilee Supply, Kingdom Connect's genesis wallet, and the same number of TRUcys is minted to your wallet. Exchanges always use your personal wallet.</p>
+			</div>
+			<div class="supply" data-truc-supply>
+				<div class="ch"><span class="cap0">TRUc SUPPLY — 21M CAP</span><span class="mono">{pctText(trucPct)}%</span></div>
+				<div class="strack"><span style={`width:${Math.max(trucPct, trucPct > 0 ? 0.5 : 0)}%`}></span></div>
+				<div class="mono sline">{data.truc.minted} / {data.truc.cap} TRUcys minted ({pctText(trucPct)}%)</div>
+			</div>
+			<div class="get ex">
+				<div><span class="k">YOUR TRUtyu</span><span class="g c">{groupDigits(myTrutyu)}</span></div>
+				<div><span class="k">YOUR TRUcys</span><span class="g">{groupDigits(BigInt(data.balances.TRUC))}</span></div>
+			</div>
+			<input type="hidden" name="key" value={exKey} />
+			<label class="cap" for="trutyu">TRUtyu to send to Jubilee Supply</label>
+			<input id="trutyu" name="trutyu" class="din" inputmode="numeric" placeholder="Whole TRUtyu" bind:value={exAmt} required />
+			{#if exN > 0n && !exShort && !exFull}
+				<p class="flow">➜ Sending to Jubilee Supply: <strong>{groupDigits(exMint)} TRUtyu</strong></p>
+				<p class="flow">➜ Minting to your wallet: <strong>{groupDigits(exMint)} TRUcys</strong></p>
+			{/if}
+			{#if exFull}<p class="derr" role="alert">⚠ TRUcys supply cap reached — no more can be minted</p>{/if}
+			{#if exShort}<p class="derr" role="alert">⚠ Insufficient TRUtyu balance</p>{/if}
+			{#if exOver && !exShort}<p class="derr" role="alert">⚠ Exceeds remaining TRUc supply — only {groupDigits(exLeft)} TRUcys can be minted</p>{/if}
+			<label class="sure"><input type="checkbox" name="understand" value="yes" bind:checked={exSure} /> I understand my TRUtyu will be permanently sent to the Jubilee Supply wallet and cannot be recovered.</label>
+			{#if form?.action === 'exchange' && form?.error}<p class="derr" role="alert">{form.error.startsWith('⚠') ? form.error : `⚠ ${form.error}`}</p>{/if}
+			<button class="go jub" disabled={exBusy || exFull || exShort || exN === 0n || !exSure}>{exFull ? 'Supply Cap Reached' : '🏦 Send to Jubilee Supply & Mint TRUcys'}</button>
+		</form>
+	</div>
+{/if}
+
+{#if exportOpen}
+	<div class="scrim" role="presentation" onclick={() => (exportOpen = false)}></div>
+	<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="exp-h" tabindex="-1" onkeydown={(e) => e.key === 'Escape' && (exportOpen = false)}>
+		<div class="sh-head">
+			<h2 id="exp-h">{exported ? 'Wallet Exported' : 'Export Wallet'}</h2>
+			<button type="button" class="x" aria-label="Close" onclick={() => (exportOpen = false)}>×</button>
+		</div>
+		{#if exported}
+			<p class="dok" role="status">✅ Wallet exported!</p>
+			<span class="cap">Your private key</span>
+			<p class="mono keybox" data-private-key>{exported.key}</p>
+			<button type="button" class="u copy" style="--c:#5eead4" onclick={() => copyKey(exported.key)}>{copied ? 'Copied ✓' : 'Copy to clipboard'}</button>
+			<p class="from">This is the only time the key is shown. Write it down or save it somewhere safe — with your password, it's the only way to connect this wallet. Its address is <span class="mono">{exported.address}</span>.</p>
+			<button type="button" class="go" onclick={() => (exportOpen = false)}>Done</button>
+		{:else if exportStep === 'intro'}
+			<p class="derr">⚠ Keep your private key secret</p>
+			<span class="cap">How it works</span>
+			<ol class="how">
+				<li>We make a new, empty wallet with its own TRUg, TRUt and TRUc, and a 64-character private key.</li>
+				<li>You set a password. The key and password together connect the wallet, on any account.</li>
+				<li>We never store your key or your password as typed, so we can't recover them if they're lost.</li>
+			</ol>
+			<button type="button" class="go" onclick={() => (exportStep = 'password')}>Generate Private Key</button>
+		{:else}
+			<form method="POST" action="?/exportWallet" use:enhance>
+				<label class="cap" for="wpw">Set a password <span class="nocase">(min 6 chars)</span></label>
+				<input id="wpw" name="password" type="password" class="din" autocomplete="new-password" required />
+				<label class="cap" for="wpw2">Confirm password</label>
+				<input id="wpw2" name="confirm" type="password" class="din" autocomplete="new-password" required />
+				{#if form?.action === 'export' && form?.error}<p class="derr" role="alert">{form.error}</p>{/if}
+				<button class="go">Export Wallet</button>
+			</form>
+		{/if}
+	</div>
+{/if}
+
+{#if connectOpen}
+	<div class="scrim" role="presentation" onclick={() => (connectOpen = false)}></div>
+	<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="con-h" tabindex="-1" onkeydown={(e) => e.key === 'Escape' && (connectOpen = false)}>
+		<div class="sh-head">
+			<h2 id="con-h">🔗 Connect Wallet</h2>
+			<button type="button" class="x" aria-label="Close" onclick={() => (connectOpen = false)}>×</button>
+		</div>
+		{#if form?.action === 'connect' && form?.connected}
+			<p class="dok" role="status">✅ Wallet Connected!</p>
+			<p class="from">Its balances stay its own. You'll find it under Connected Wallets.</p>
+			<button type="button" class="go" onclick={() => (connectOpen = false)}>View Wallets</button>
+		{:else}
+			<form method="POST" action="?/connectWallet" use:enhance>
+				<label class="cap" for="ckey">Private key</label>
+				<input id="ckey" name="key" class="din mono" placeholder="Paste 64-character private key..." autocomplete="off" spellcheck="false" value={form?.action === 'connect' ? form.key ?? '' : ''} required />
+				<label class="cap" for="cpw">Password</label>
+				<input id="cpw" name="password" type="password" class="din" autocomplete="current-password" required />
+				{#if form?.action === 'connect' && form?.error}<p class="derr" role="alert">{form.error}</p>{/if}
+				<button class="go">Connect Wallet</button>
+			</form>
+		{/if}
+	</div>
+{/if}
+
 <style>
+	/* File 15: the exchange and separate wallets */
+	.tacts { display: flex; gap: 5px; margin-top: auto; }
+	.wbtn.exch { background: rgba(255, 255, 255, 0.1); border: 1px solid #00e5ff66; border-radius: 7px; font-size: 10px; padding: 6px; color: #a5f3fc; }
+	.toast.warn { background: #fffbeb; border-color: #fcd34d; color: #92400e; }
+	.cold-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+	.cold-head h2 { margin: 0; }
+	.cold-btns, .cw-acts { display: flex; gap: 6px; flex-wrap: wrap; }
+	.cbtn { border: 1px solid var(--border); background: var(--card); border-radius: 99px; padding: 6px 12px; font: 800 0.76rem var(--font); color: var(--text); cursor: pointer; }
+	.cbtn.dark { background: #1d1a33; color: #fff; border-color: #1d1a33; }
+	.cbtn.quiet { color: var(--text-soft); }
+	.cw { border: 1px solid var(--border); border-radius: 14px; padding: 12px; margin-top: 8px; background: var(--panel); }
+	.cw-top { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+	.live { font-size: 0.66rem; font-weight: 900; color: #15803d; background: #dcfce7; border-radius: 99px; padding: 1px 7px; }
+	.cw-addr { font-size: 0.7rem; color: var(--text-soft); margin-left: auto; }
+	.cw-bal { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 10px 0; }
+	.cw-bal dt { font-size: 0.66rem; font-weight: 900; color: var(--text-soft); }
+	.cw-bal dd { margin: 0; font-family: 'Courier New', var(--mono); font-weight: 700; font-size: 0.8rem; overflow-wrap: anywhere; }
+	.fund { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 10px; }
+	.fund h3 { margin: 0 0 6px; font-size: 0.9rem; }
+	.chips { display: flex; gap: 6px; margin: 4px 0 8px; }
+	.chip { border: 1px solid var(--border); background: var(--card); border-radius: 99px; padding: 4px 11px; font: 800 0.74rem 'Courier New', var(--mono); cursor: pointer; }
+	.chip[aria-checked='true'] { border-color: var(--teal); background: var(--teal-bg); color: var(--teal-dk); }
+	.fromchips { display: flex; gap: 5px; flex-wrap: wrap; }
+	.fromchips .u { padding: 4px 10px; font-family: var(--font); }
+	.jpanel { background: rgba(0, 229, 255, 0.08); border: 1px solid rgba(0, 229, 255, 0.25); border-radius: 12px; padding: 10px 12px; margin: 10px 0; }
+	.jpanel strong { color: #a5f3fc; font-size: 0.85rem; }
+	.jpanel p { margin: 4px 0 0; font-size: 0.76rem; line-height: 1.45; color: rgba(255, 255, 255, 0.7); }
+	.supply { margin: 8px 0; }
+	.cap0 { font-size: 0.66rem; font-weight: 900; letter-spacing: 1.2px; color: #fde68a; }
+	.supply .mono { font-size: 0.66rem; color: rgba(255, 255, 255, 0.6); }
+	.strack { height: 6px; border-radius: 99px; background: rgba(255, 255, 255, 0.1); overflow: hidden; margin: 4px 0; }
+	.strack span { display: block; height: 100%; background: linear-gradient(90deg, #f9a825, #ffee58); }
+	.sline { overflow-wrap: anywhere; }
+	.get.ex .g.c { color: #a5f3fc; }
+	.flow { margin: 6px 0 0; font-size: 0.78rem; color: rgba(255, 255, 255, 0.75); }
+	.flow strong { color: #fff; font-family: 'Courier New', var(--mono); }
+	.sure { display: flex; gap: 8px; align-items: flex-start; margin: 12px 0 0; font-size: 0.76rem; font-weight: 700; line-height: 1.4; color: rgba(255, 255, 255, 0.8); }
+	.sure input { flex: none; width: auto; margin-top: 2px; }
+	.go.jub { background: linear-gradient(135deg, #0891b2, #00bcd4); }
+	.keybox { background: rgba(255, 255, 255, 0.06); border: 1px dashed rgba(94, 234, 212, 0.5); border-radius: 10px; padding: 10px 12px; overflow-wrap: anywhere; font-size: 0.85rem; letter-spacing: 0.5px; margin: 0 0 8px; }
+	.copy { padding: 5px 12px; font-family: var(--font); }
+	.how { margin: 0 0 8px; padding-left: 18px; font-size: 0.8rem; line-height: 1.5; color: rgba(255, 255, 255, 0.75); }
+
 	.toast { margin: -6px 0 12px; padding: 10px 14px; border-radius: 12px; background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; font-weight: 800; }
 	.plans { display: inline-block; margin: 0 0 12px; padding: 6px 14px; border-radius: 99px; background: #fffbeb; border: 1px solid #fcd34d; color: #92400e; font-weight: 900; font-size: 0.85rem; text-decoration: none; }
 	.wbtn.gold { background: linear-gradient(135deg, #e6a817, #f5c842); color: #fff; border: none; flex: 1 1 56px; }

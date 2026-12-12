@@ -139,7 +139,10 @@ export async function walletOwner(db, text) {
 		 union all
 		 select o.kind, o.id, o.name, h.handle, o.wallet_address, 0
 		 from organizations o left join handles h on h.owner_type = o.kind and h.owner_id = o.id
-		 where o.wallet_address = $1 and o.deleted_at is null`, [address]);
+		 where o.wallet_address = $1 and o.deleted_at is null
+		 union all
+		 select 'cold', c.id, case when c.system_kind = 'jubilee_supply' then 'Jubilee Supply' else 'Wallet ' || c.address end, null, c.address, 0
+		 from cold_wallets c where c.address = $1`, [address]);
 	const r = rows[0];
 	return r ? { type: r.type, id: r.id, name: r.name, handle: r.handle, address: r.address, photo: r.type === 'person' ? photoUrl(r.id, r.photo_version) : null } : null;
 }
