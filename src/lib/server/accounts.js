@@ -77,13 +77,23 @@ export async function insertAccount(q, { email, passwordHash = null, name, handl
 	return id;
 }
 
-export async function signUp(db, { name, handle, email, password }) {
+/** Note the version of the Terms, Privacy Policy and Community Guidelines a new member agreed to (file 27) */
+export async function recordTermsAccepted(q, accountId, version) {
+	if (version) await q.query(`update accounts set terms_version = $2, terms_accepted_at = now() where id = $1`, [accountId, version]);
+}
+
+/** termsVersion: the legal pages' version the member agreed to (the sign-up page requires it) */
+export async function signUp(db, { name, handle, email, password, termsVersion = null }) {
 	const profile = checkProfile({ name, handle });
 	email = String(email || '').trim().toLowerCase();
 	if (!emailOk(email)) throw new AccountError('email', 'Enter a valid email address', 'email');
 	if (String(password || '').length < 8) throw new AccountError('password', 'Use at least 8 characters for your password', 'password');
 	const passwordHash = await hashPassword(password);
-	const accountId = await db.transaction((q) => insertAccount(q, { email, passwordHash, ...profile }));
+	const accountId = await db.transaction(async (q) => {
+		const id = await insertAccount(q, { email, passwordHash, ...profile });
+		await recordTermsAccepted(q, id, termsVersion);
+		return id;
+	});
 	return { accountId, token: await createSession(db, accountId) };
 }
 

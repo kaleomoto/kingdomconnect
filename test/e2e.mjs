@@ -29,6 +29,7 @@ async function signUp(page, name, email) {
 	await page.getByLabel('Email').fill(email);
 	await page.getByLabel('Password', { exact: true }).fill('correct horse battery');
 	await page.getByLabel('Confirm password').fill('correct horse battery');
+	await page.getByLabel(/I agree to the Terms of Service/).check();
 	await page.getByRole('button', { name: 'Join the Community' }).click();
 	// New members can set up their profile first; the daily grant arrives on that first page
 	await page.waitForURL(/\/welcome$/);

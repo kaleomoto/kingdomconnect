@@ -76,6 +76,7 @@ When(/^I type (a different|the same) password in "Confirm password"$/, async fun
 	await this._page.getByLabel('Confirm password').fill(which === 'the same' ? PASSWORD : 'correct horse batteries');
 });
 Then('joining signs me in', async function () {
+	await this._page.getByLabel(/I agree to the Terms of Service/).check();
 	await joinButton(this._page).click();
 	await this._page.waitForURL(/\/welcome$/);
 	const { rows } = await this._db.query(`select owner_id from handles where handle = 'kaleotest'`);
@@ -86,7 +87,7 @@ When('someone sends the join form with two different passwords', async function 
 	const page = await this.page();
 	await this.open('/signup');
 	this.response = await page.request.post(`${new URL(page.url()).origin}/signup`, {
-		form: { name: 'Kaleo Test', handle: 'kaleotest', email: 'kaleo@example.com', password: PASSWORD, confirm: 'something else entirely' },
+		form: { name: 'Kaleo Test', handle: 'kaleotest', email: 'kaleo@example.com', password: PASSWORD, confirm: 'something else entirely', agree: 'yes' },
 		headers: { origin: new URL(page.url()).origin, 'x-sveltekit-action': 'true' }
 	});
 });
@@ -159,6 +160,7 @@ When('I join', async function () {
 	await page.getByLabel('Email').fill('kaleo@example.com');
 	await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
 	await page.getByLabel('Confirm password').fill(PASSWORD);
+	await page.getByLabel(/I agree to the Terms of Service/).check();
 	await joinButton(page).click();
 });
 Then('the shared post opens inside the app', async function () {
@@ -180,3 +182,4 @@ Then('it is treated the same as the newer {string} form', async function (templa
 	assert.equal(await page.locator('h1').innerText(), this.older.heading);
 	assert.equal(this.older.heading, 'Marcus T. shared a post with you');
 });
+

@@ -445,6 +445,20 @@ yet**, so on Vercel the Buy and Subscribe buttons say payments aren't connected.
 spec, `PAYMENTS_TEST_MODE=true` turns on a test provider that confirms at once with no card. It is
 ignored on Vercel.
 
+## Terms, privacy and community guidelines
+
+- `/terms`, `/privacy` and `/guidelines` are public pages written in plain language, each with an
+  "In short" box at the top. The front page (under Join) and Help & Support link to them.
+- Joining, with a password or with Google or Apple, needs the box "I agree to the Terms of Service,
+  the Privacy Policy and the Community Guidelines". The server checks it too. Each account records the
+  version it agreed to and when (`terms_version`, `terms_accepted_at`).
+- The version, the minimum age (13 for now: an open decision in file 27) and the contact email are in
+  `src/lib/legal.js`. Raise `LEGAL_VERSION` whenever a page changes.
+- The Community Guidelines say that suggestive themes, and pictures of people in bikinis or underwear,
+  are removed and could result in a temporary ban.
+- These are drafts. A lawyer must review them before launch, and they need the company's legal name
+  and address.
+
 ## Sign in with Google and Apple
 
 Members can join and sign in with Google or Apple, and connect either to an existing account on their

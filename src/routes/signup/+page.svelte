@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import NameAndHandle from '#lib/components/NameAndHandle.svelte';
 	import ProviderButtons from '#lib/components/ProviderButtons.svelte';
+	import AgreeToTerms from '#lib/components/AgreeToTerms.svelte';
 	let { data, form } = $props();
 	let ready = $state(false);
 	let busy = $state(false);
@@ -34,6 +35,7 @@
 			aria-invalid={mismatch} aria-describedby={mismatch ? 'confirm-note' : undefined} />
 		{#if mismatch}<p class="error" id="confirm-note" role="alert" data-password-mismatch>Passwords don’t match.</p>{/if}
 	</div>
+	<AgreeToTerms />
 	{#if form?.error}<p class="error" role="alert">{form.error}</p>{/if}
 	<button class="btn block" disabled={busy || !ready || mismatch}>Join the Community →</button>
 	<p class="muted">Already a member? <a href={page.url.searchParams.get('next') ? `/signin?next=${encodeURIComponent(page.url.searchParams.get('next'))}` : '/signin'}>Sign in</a></p>

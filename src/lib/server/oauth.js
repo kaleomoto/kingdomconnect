@@ -5,7 +5,7 @@
 // and that it carries the nonce we made for this sign-in. Kingdom Connect never sees their passwords.
 import * as arctic from 'arctic';
 import { createPublicKey, randomBytes, timingSafeEqual, verify as verifySignature } from 'node:crypto';
-import { AccountError, checkProfile, createSession, insertAccount } from './accounts.js';
+import { AccountError, checkProfile, createSession, insertAccount, recordTermsAccepted } from './accounts.js';
 
 export const PROVIDERS = {
 	google: { name: 'Google', issuers: ['https://accounts.google.com', 'accounts.google.com'], keys: 'https://www.googleapis.com/oauth2/v3/certs' },
@@ -193,7 +193,7 @@ export async function pendingIdentity(db, id) {
 }
 
 /** Make the account for a pending identity, with no password, and sign it in */
-export async function finishJoining(db, { pendingId, name, handle }) {
+export async function finishJoining(db, { pendingId, name, handle, termsVersion = null }) {
 	const profile = checkProfile({ name, handle });
 	const accountId = await db.transaction(async (q) => {
 		const p = (await q.query(`delete from pending_identities where id = $1 and expires_at > now() returning provider, subject, email`, [pendingId])).rows[0];
@@ -201,6 +201,7 @@ export async function finishJoining(db, { pendingId, name, handle }) {
 		if ((await q.query(`select 1 from account_identities where provider = $1 and subject = $2`, [p.provider, p.subject])).rows.length) throw new AccountError('expired', 'That account already exists. Please sign in.');
 		const id = await insertAccount(q, { email: p.email, name: profile.name, handle: profile.handle });
 		await q.query(`insert into account_identities (provider, subject, account_id, email) values ($1, $2, $3, $4)`, [p.provider, p.subject, id, p.email]);
+		await recordTermsAccepted(q, id, termsVersion);
 		return id;
 	});
 	return { accountId, token: await createSession(db, accountId) };
