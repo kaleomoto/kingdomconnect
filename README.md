@@ -458,6 +458,9 @@ ignored on Vercel.
   are removed and could result in a temporary ban.
 - Kingdom Connect is run by Kingdom Connect Inc., a subsidiary of AO's Fronteir Inc., the holding company
   building it (`COMPANY` and `PARENT_COMPANY` in `src/lib/legal.js`). Every page names both.
+- The Privacy Policy says needs and offers are used to choose the ads shown in the app, and that
+  advertisers see only totals unless a member interacts with their ad. The ad system itself isn't
+  built yet; when it is, it must work this way.
 - These are drafts. A lawyer must review them before launch, and they still need a mailing address.
 
 ## Sign in with Google and Apple

@@ -6,7 +6,8 @@
 	const summary = [
 		'We collect what you give us (your account, profile, posts and messages) and what the app needs to run (your coins and how you use it).',
 		'Your profile, posts and wallet address are public to members. Your email, password and private messages are not.',
-		'We don’t sell your personal information, and we don’t use it for outside advertising.',
+		'We use the needs and offers on your profile to show you ads in the app. Advertisers don’t learn who you are unless you interact with their ad.',
+		'We don’t sell your personal information.',
 		'We share it only with our parent company and the services that run Kingdom Connect for us, or when the law requires it.',
 		'You can see, change or delete your information. Money records are kept as long as the law requires.'
 	];
@@ -34,7 +35,7 @@
 	<h3>What we don’t collect</h3>
 	<ul>
 		<li>We don’t track your GPS location. Distances in search come from the city or ZIP code you type in.</li>
-		<li>We don’t use advertising cookies or trackers from other companies.</li>
+		<li>We don’t use advertising cookies or trackers from other companies. The ads you see are chosen inside Kingdom Connect.</li>
 		<li>We don’t ask for your contacts, camera or microphone.</li>
 	</ul>
 
@@ -43,6 +44,7 @@
 		<li>To run Kingdom Connect: your account, profile, feed, search, matches, messages and wallet.</li>
 		<li>To pay your daily grants and keep the coin ledger correct.</li>
 		<li>To take payments and manage memberships.</li>
+		<li>To choose which ads to show you in the app, based on your needs and offers.</li>
 		<li>To keep the community safe: checking words before they’re posted, looking into reports, and stopping fraud and abuse.</li>
 		<li>To answer you when you contact us.</li>
 		<li>To follow the law.</li>
@@ -56,8 +58,17 @@
 		<li><strong>Church and business pages:</strong> their admins and treasurers can see their page’s wallet history, including gifts you send the page.</li>
 	</ul>
 
-	<h2>4. Who we share it with</h2>
-	<p>We don’t sell your personal information, and we don’t share it for advertising. We share it only with:</p>
+	<h2 id="ads">4. Ads in Kingdom Connect</h2>
+	<ul>
+		<li><strong>Ads are chosen using your needs and offers.</strong> Kingdom Connect shows ads inside the app. We use the needs and offers on your profile to pick ads that fit you. For example, if you need car repairs, you may see an ad from a repair business.</li>
+		<li><strong>Your identity is kept private.</strong> Advertisers don’t get your name, .tru name, email or profile from us. They see only totals, like how many people saw or tapped their ad.</li>
+		<li><strong>Unless you interact with the ad.</strong> If you tap through to the advertiser, message them, follow them or buy from them, they can see who you are (your name, .tru name and public profile), just like any member you deal with.</li>
+		<li><strong>The matching happens inside Kingdom Connect.</strong> We don’t send your needs and offers to outside ad networks.</li>
+		<li><strong>You’re in control.</strong> Change or remove your needs and offers at any time, and the ads you see change with them.</li>
+	</ul>
+
+	<h2>5. Who we share it with</h2>
+	<p>We don’t sell your personal information, and advertisers don’t get it from us unless you interact with their ad (see <a href="#ads">Ads in Kingdom Connect</a>). We share it only with:</p>
 	<ul>
 		<li><strong>Our parent company, {PARENT_COMPANY}</strong>, which is building Kingdom Connect with us. It may use your information only to build and run Kingdom Connect, and it follows this policy.</li>
 		<li><strong>Services that run Kingdom Connect for us:</strong> our hosting provider (Vercel), our database provider (Supabase) and our card payment provider. They may use your information only to provide their service to us.</li>
@@ -67,7 +78,7 @@
 		<li><strong>A new owner</strong>, if Kingdom Connect is ever merged or sold. This policy would still protect your information.</li>
 	</ul>
 
-	<h2>5. How long we keep it</h2>
+	<h2>6. How long we keep it</h2>
 	<ul>
 		<li>We keep your information while your account is open.</li>
 		<li>When you delete your account, we delete your profile, posts, comments, messages, prayer requests, testimonials, loves and supports.</li>
@@ -75,7 +86,7 @@
 		<li>Fraud reports and safety records may be kept longer, to protect the community.</li>
 	</ul>
 
-	<h2>6. Your choices and rights</h2>
+	<h2>7. Your choices and rights</h2>
 	<ul>
 		<li><strong>See and change</strong> your profile at any time from your profile page.</li>
 		<li><strong>Download</strong> your wallet history as a statement (Wallet → Download statement).</li>
@@ -84,15 +95,15 @@
 		<li>Depending on where you live (for example California or the EU), you may have more rights, like knowing what we hold about you, correcting it, deleting it, or objecting to how we use it. Contact us and we’ll help. We won’t treat you differently for using your rights.</li>
 	</ul>
 
-	<h2>7. Children</h2>
+	<h2>8. Children</h2>
 	<p>Kingdom Connect isn’t for children under {MIN_AGE}. We don’t knowingly collect information from them. If we learn a child under {MIN_AGE} has joined, we’ll delete their account. If you think that has happened, please tell us at <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
 
-	<h2>8. Keeping it safe</h2>
+	<h2>9. Keeping it safe</h2>
 	<p>We use encrypted connections and scrambled (hashed) passwords, and we limit who on our team can reach your information. No system is perfectly secure, so please use a strong password that you don’t use anywhere else.</p>
 
-	<h2>9. Changes</h2>
+	<h2>10. Changes</h2>
 	<p>If we change this policy, we’ll update the date at the top. For important changes, we’ll tell you in the app before they apply.</p>
 
-	<h2>10. Contact us</h2>
+	<h2>11. Contact us</h2>
 	<p>Questions about your privacy? Reach us at <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
 </LegalPage>
